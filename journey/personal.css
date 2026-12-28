@@ -1,0 +1,114 @@
+#personal-focus {
+  padding: 18px;
+  border-left: 4px solid var(--accent);
+  margin-bottom: 20px;
+  background: var(--paper);
+  line-height: 1.5;
+}
+#personal-focus p { margin: 0; }
+#personal-title {
+  margin: 8px 0 4px;
+  font: 700 clamp(20px, 2vw, 25px)/1.2 var(--sans);
+  color: var(--journey-navy);
+  letter-spacing: -.035em;
+}
+#personal-why, #lesson-reading { color: var(--muted); }
+#personal-focus #personal-model {
+  margin-block: 12px;
+  font-size: clamp(25px, 2vw, 30px);
+  color: var(--accent-dark);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+#personal-focus #personal-check { margin-top: 10px; font-weight: 600; }
+#photo-link, .photo-actions a, #review-empty a {
+  display: inline-block;
+  color: var(--accent-dark);
+  font-weight: 700;
+  padding-block: 10px;
+}
+#lesson-reading:empty, #analysis-result:empty { display: none; }
+
+.photo-picker { display: flex; align-items: center; gap: 12px; font-weight: 600; }
+#photo-day {
+  font: inherit;
+  color: var(--journey-navy);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 10px 16px;
+  border-radius: 8px;
+}
+#photos .sample-paper { min-height: auto; }
+#photos .sample-sentence { margin-top: 12px; }
+#upload-day { margin: 0; font-size: 23px; letter-spacing: -.03em; }
+#upload-day + p { margin: 8px 0 0; line-height: 1.5; }
+#photo-label.busy { cursor: progress; opacity: .7; }
+#photo-label:has(+ input:focus-visible) { outline: 3px solid var(--accent-dark); }
+.photo-review { padding: 22px 0; line-height: 1.5; }
+.photo-review p { margin: 0 0 8px; }
+.photo-review .text-button { margin-right: 14px; padding-block: 8px; }
+#analysis-result { font-weight: 700; color: var(--journey-navy); }
+#reader-note summary { cursor: pointer; }
+#photo-text { white-space: pre-line; overflow-wrap: anywhere; }
+.photo-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px; margin-top: 12px; }
+
+.review-history {
+  border: 1px solid var(--line);
+  margin-top: 24px;
+  background: var(--paper);
+  padding: clamp(16px, 3vw, 36px);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+#history-title { font-size: clamp(26px, 3vw, 40px); margin: 6px 0; letter-spacing: -.05em; }
+#review-empty, #review-range { margin: 0; }
+#review-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-top: 20px; }
+#review-metrics > div { padding: 16px; background: #f6f3e8; }
+#review-metrics strong {
+  display: block;
+  font-size: clamp(24px, 3vw, 36px);
+  color: var(--journey-navy);
+  letter-spacing: -.04em;
+}
+.review-history small { font-size: 14px; color: var(--muted); }
+#review-days {
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 6px;
+}
+#review-days button {
+  border: 1px solid var(--line);
+  background: transparent;
+  min-height: 42px;
+  color: var(--ink-soft);
+  font: inherit;
+  border-radius: 6px;
+  cursor: pointer;
+  padding: 0;
+}
+#review-days .measured { background: var(--journey-navy); color: white; font-weight: 700; }
+#review-days [aria-pressed=true] { box-shadow: 0 0 0 3px var(--accent); }
+#review-days button:hover { border-color: var(--accent-dark); }
+.review-selection { margin: 20px 0 12px; }
+#benchmark-history { margin: 14px 0; }
+#shape-evidence { margin-block: 12px; border-left: 3px solid var(--accent); padding-left: 14px; }
+#shape-history { list-style: none; padding: 0; margin: 4px 0; }
+.journey-stop .topic small { display: block; font-size: 14px; font-weight: 500; margin-top: 4px; }
+#review-detail { margin: 4px 0; }
+@media (max-width: 900px) {
+  #review-days { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  #photos .upload-card { grid-row: 1; padding: 16px; }
+  #photos .section-heading { display: flex; flex-direction: column; align-items: start; gap: 14px; }
+  #review-days { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  #review-metrics { grid-template-columns: 1fr; gap: 4px; }
+  #review-metrics > div {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    padding: 8px 12px;
+  }
+  #review-metrics strong { font-size: 21px; }
+  #review-metrics small { grid-column: 1 / -1; }
+}

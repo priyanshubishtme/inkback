@@ -667,8 +667,9 @@ if (incoming) {
   textControl.value = incoming.message;
   workbookTitle = incoming.source === 'home' ? 'My own practice' : 'A page from Scan';
   if (incoming.source === 'journey' && Number.isInteger(incoming.day)) {
-    workbookTitle = 'Day ' + incoming.day + ' practice';
-    guideRows.value = 'all';
+    const focusTitle = typeof incoming.focusTitle === 'string' ? incoming.focusTitle.slice(0, 45) : '';
+    workbookTitle = 'Day ' + incoming.day + (focusTitle ? ' · ' + focusTitle : ' practice');
+    guideRows.value = incoming.independent === true ? 'first' : 'all';
     traceControl.value = 'light';
     repeatControl.value = [3, 4, 5].includes(incoming.repeats) ? String(incoming.repeats) : '4';
     lineControl.value = incoming.goal === 'faster' ? 'ruled' : 'four-line';

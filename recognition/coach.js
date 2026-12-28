@@ -69,6 +69,12 @@ window.InkbackCoach = (() => {
     return { text, tokens, actual, repeat, reading, checks, shape, steady };
   }
 
+  function practice(drill, wanted) {
+    const [title, ...standard] = drills[drill];
+    const [sample, how, test] = (drill !== 'size' && letters[wanted]) || standard;
+    return { title, sample, how, test };
+  }
+
   function assess(page, reference) {
     const { tokens, checks, actual, reading, shape, steady } = page;
     const target = normalize(reference);
@@ -86,9 +92,7 @@ window.InkbackCoach = (() => {
         while (end < group.length && letter(group[end].char)) end++;
         word = group.slice(start, end).map(t => t.char).join('');
       }
-      const [title, ...practice] = drills[drill];
-      const [sample, how, test] = (drill !== 'size' && letters[wanted]) || practice;
-      issues.push({ token, word, issue, drill, title, sample, how, test });
+      issues.push({ token, word, issue, drill, wanted, ...practice(drill, wanted) });
     }
     if (match && comparable) {
       for (const { index, wanted, seen } of match.changes) {
@@ -113,5 +117,49 @@ window.InkbackCoach = (() => {
     const score = Math.round((values[0] * 5 + (shape ?? 0) * 4 + steady) / (shape === null ? 6 : 10));
     return { values, score, issues, comparable, match, target };
   }
-  return { prepare, assess };
+  // Store measurements and drill IDs only. Photos and transcripts are separate.
+  function summary(page, reference = '') {
+    const automatic = assess(page, '');
+    const reviewed = reference ? assess(page, reference) : automatic;
+    const steps = reviewed.issues.map(({ drill, wanted, token, issue }) => ({
+      drill, letter: wanted?.toLowerCase() || '',
+      reason: drill === 'line' ? 'line' : drill === 'recall' && !token ? 'review'
+        : page.checks.some(c => !c.pass && c.token === token && c.issue === issue) ? 'shape' : 'reading'
+    }));
+    const shapes = {};
+    for (const { drill, token, pass } of page.checks) {
+      const key = drill + ':' + token.char.toLowerCase();
+      const counts = shapes[key] ??= [0, 0];
+      counts[0] += Number(pass);
+      counts[1]++;
+    }
+    return { values: automatic.values, steps, checked: page.checks.length, shapes };
+  }
+
+  function validate(record) {
+    const valid = n => Number.isInteger(n) && n >= 0 && n <= 100;
+    const { values, checked, steps } = record || {};
+    if (!Array.isArray(values) || values.length !== 3 ||
+        !valid(values[0]) || !(values[1] === null || valid(values[1])) || !valid(values[2]) ||
+        !Number.isInteger(checked) || checked < 0 || checked > 2000 ||
+        !Array.isArray(steps) || !steps.length || steps.length > 3) return null;
+    const safe = [];
+    for (const item of steps) {
+      if (!item || typeof item.drill !== 'string' || !Object.hasOwn(drills, item.drill) ||
+          typeof item.letter !== 'string' || !/^[a-z]?$/.test(item.letter) ||
+          !['line','shape','reading','review'].includes(item.reason)) return null;
+      safe.push({ drill: item.drill, letter: item.letter, reason: item.reason });
+    }
+    const shapes = {};
+    let total = 0;
+    for (const [key, pair] of Object.entries(record.shapes || {})) {
+      if (!/^(bowl|dot|size|tail|tall):[a-z]$/.test(key) || !Array.isArray(pair) || pair.length !== 2 ||
+          !pair.every(Number.isInteger) || pair[0] < 0 || pair[0] > pair[1] || pair[1] < 1) continue;
+      total += pair[1];
+      if (total > checked) return null;
+      shapes[key] = pair;
+    }
+    return { values, checked, steps: safe, shapes };
+  }
+  return { prepare, assess, practice, summary, validate };
 })();
