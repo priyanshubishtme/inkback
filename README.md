@@ -37,7 +37,11 @@ The shared navigation links to all six pages. The layout adapts to mobile screen
 
 ## Handwriting scorecard
 
-On Home, choose a close photo of three to eight lines of dark writing on light paper. The browser estimates line height variation, spacing between rows and vertical movement along a row. Each measure contributes equally to the score. It is a playful consistency estimate and cannot recognise letters, assess readability or infer personality. Shadows, cropping and paper rules can change the estimate.
+Choose a close photograph of one to eight English lines on light paper. The first analysis loads an English text reader and WebAssembly runtime (~19 MB) from this site. Compare the transcription with what you wrote, select a suggested drill, then use **Check my rewrite** to compare two attempts in the same tab. The printable practice sheet uses the drill text and your Journey style.
+
+The automatic reading estimate combines mean character confidence and agreement between greyscale and thresholded readings. Providing a comparable reference switches to normalised letter edit similarity. The comparison ignores spaces, punctuation, case and digits. It needs at least six letters and 40% similarity to use the reference. Differences can come from the model, lighting, handwriting or the entered text. The estimate is not a validated human readability score.
+
+Shape checks use approximate character locations and visible ink boundaries. The reader can check enclosed space, detached dots, relative height and descenders on separated letters. It skips shapes with unclear boundaries, including many cursive joins. The score weights reading, shape checks and alignment 5:4:1, omitting shapes and rescaling the other weights when fewer than three checks are possible. A still photo cannot show pen pressure, speed or stroke order.
 
 The scorecard photo is processed in memory and excluded from Journey and backups. Shuffle the reaction without changing the score. Save the card as a PNG or use the share button on devices that support file sharing.
 

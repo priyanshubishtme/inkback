@@ -1,141 +1,10 @@
-// Estimate row geometry locally. Only measurements reach the card renderer.
+// The shareable canvas contains scores and a reaction. Photo crops stay in the review panel.
 (() => {
   'use strict';
   const $ = id => document.getElementById(id);
-  const mean = values => values.reduce((a, b) => a + b, 0) / values.length;
-  const median = values => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)];
-  const deviation = values => {
-    const center = mean(values);
-    return Math.sqrt(mean(values.map(value => (value - center) ** 2)));
-  };
-  const retry = 'I couldn’t separate the lines. Crop to 3–8 full lines of writing, with clear space between them, and try again.';
-
-  // Compare each pixel to the paper around it to handle mild shadows.
-  function findInk(pixels, w, h) {
-    const gray = new Uint8Array(w * h);
-    const stride = w + 1;
-    const sum = new Uint32Array(stride * (h + 1));
-    for (let y = 0; y < h; y++) {
-      let total = 0;
-      for (let x = 0; x < w; x++) {
-        const i = y * w + x;
-        gray[i] = (pixels[i * 4] * 3 + pixels[i * 4 + 1] * 6 + pixels[i * 4 + 2]) / 10;
-        total += gray[i];
-        sum[(y + 1) * stride + x + 1] = total + sum[y * stride + x + 1];
-      }
-    }
-    const xs = [], ys = [];
-    const radius = Math.max(8, Math.round(w / 42));
-    for (let y = 2; y < h - 2; y++) {
-      const top = Math.max(0, y - radius), bottom = Math.min(h, y + radius);
-      for (let x = 2; x < w - 2; x++) {
-        const left = Math.max(0, x - radius), right = Math.min(w, x + radius);
-        const area = sum[bottom * stride + right] - sum[top * stride + right]
-          - sum[bottom * stride + left] + sum[top * stride + left];
-        const paper = area / ((right - left) * (bottom - top));
-        if (paper > 90 && gray[y * w + x] < paper - Math.max(30, paper * .20)) {
-          xs.push(x);
-          ys.push(y);
-        }
-      }
-    }
-    const ratio = xs.length / (w * h);
-    if (ratio < .002 || ratio > .24) throw new Error(retry);
-    return { xs, ys };
-  }
-
-  // Find the small camera tilt that gives the clearest horizontal bands.
-  function measure(pixels, w, h) {
-    const { xs, ys } = findInk(pixels, w, h);
-    const pad = Math.ceil(w * .14);
-    let rows, tilt, best = -1;
-    for (let step = -24; step <= 24; step++) {
-      const slope = step / 200;
-      const histogram = new Uint16Array(h + 2 * pad);
-      for (let i = 0; i < xs.length; i++) histogram[pad + ys[i] - Math.round(xs[i] * slope)]++;
-      let contrast = 0;
-      for (const n of histogram) contrast += Math.min(n, w * .45) ** 2;
-      if (contrast > best) {
-        best = contrast;
-        rows = histogram;
-        tilt = slope;
-      }
-    }
-    const bands = [];
-    const threshold = Math.max(5, Math.min(w * .04, mean(rows) * .46));
-    for (let y = 0; y < rows.length; y++) {
-      if (rows[y] < threshold || rows[y] > w * .62) continue;
-      const last = bands.at(-1);
-      if (!last || y - last.end > Math.max(2, Math.round(w / 280))) {
-        bands.push({ start: y, end: y });
-      } else last.end = y;
-    }
-    const lines = [];
-    for (const { start, end } of bands) {
-      const height = end - start + 1;
-      if (height < Math.max(5, w * .008) || height > h * .32) continue;
-      const cols = Array.from({ length: 14 }, () => []);
-      const occupied = new Uint8Array(w);
-      let count = 0;
-      for (let i = 0; i < xs.length; i++) {
-        const y = pad + ys[i] - Math.round(xs[i] * tilt);
-        if (y < start || y > end || rows[y] > w * .62) continue;
-        cols[Math.floor(xs[i] * cols.length / w)].push(y);
-        occupied[xs[i]] = 1;
-        count++;
-      }
-      const width = occupied.lastIndexOf(1) - occupied.indexOf(1) + 1;
-      const filled = cols.filter(col => col.length >= Math.max(5, height * .4));
-      const density = count / (width * height);
-      if (filled.length < 4 || width < height * 3 || density < .025 || density > .56) continue;
-      const centers = filled.map(col => median(col));
-      lines.push({ height, center: median(centers), wobble: deviation(centers) / height });
-    }
-    if (lines.length < 3 || lines.length > 16) throw new Error(retry);
-    const heights = lines.map(line => line.height);
-    const gaps = lines.slice(1).map((line, i) => line.center - lines[i].center);
-    const score = variation => Math.round(100 / (1 + (variation / .32) ** 1.6));
-    return {
-      rows: lines.length,
-      values: [
-        score(deviation(heights) / mean(heights)),
-        score(deviation(gaps) / mean(gaps)),
-        score(mean(lines.map(line => line.wobble)) * 1.25)
-      ]
-    };
-  }
-
-  async function analyse(file) {
-    if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size > 20 * 1024 * 1024) {
-      throw new Error('Choose a JPG, PNG or WebP under 20 MB.');
-    }
-    const bitmap = await createImageBitmap(file).catch(() => null);
-    if (!bitmap) throw new Error('This photo could not be opened. Try another image.');
-    try {
-      const scale = Math.min(1, 1000 / Math.max(bitmap.width, bitmap.height));
-      const canvas = document.createElement('canvas');
-      const w = canvas.width = Math.round(bitmap.width * scale);
-      const h = canvas.height = Math.round(bitmap.height * scale);
-      if (w < 180 || h < 80) throw new Error('Use a larger, clearer photo of the page.');
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#fff';
-      ctx.fillRect(0, 0, w, h);
-      ctx.drawImage(bitmap, 0, 0, w, h);
-      return measure(ctx.getImageData(0, 0, w, h).data, w, h);
-    } finally {
-      bitmap.close();
-    }
-  }
-
-  const metrics = ['Line height', 'Spacing', 'Alignment'];
-  const tips = [
-    'Draw two faint guides a small “o” apart. Keep the bodies of your short letters between them.',
-    'Mark three evenly spaced dots down the left margin. Start one line beside each dot.',
-    'Slip ruled paper under a blank sheet and let the bottom of each word follow the guide.'
-  ];
   const characters = [
-    ['The Shape Shifter', 'Your letters brought a whole size chart.', 'Every line has its own dress code.', 'Small, medium, large. One of each, please.'],
-    ['The Space Cadet', 'Some lines want hugs. Others need space.', 'Who moved the furniture between lines?', 'Your rows are negotiating personal space.'],
+    ['The Secret Agent', 'This note has a security clearance.', 'Your pen is writing in code again.', 'The reader would like a hint.'],
+    ['The Shape Shifter', 'Every letter brought a costume.', 'The alphabet is trying new outfits.', 'A few loops took a day off.'],
     ['The Wave Rider', 'Your pen took the scenic route.', 'That baseline came with a surf report.', 'Your pen saw a hill and went for it.'],
     ['The Typesetter', 'Your printer is getting nervous.', 'Even the margins are standing up straight.', 'The ruler would like your autograph.'],
     ['The Smooth Operator', 'That pen has been practising in secret.', 'One more page and the pen gets a raise.', 'Your notebook just asked for an encore.']
@@ -200,8 +69,9 @@
   let result, reaction = 0, revision = 0, exportFile;
   function draw() {
     const values = result?.values || [88, 79, 91];
-    const score = Math.round(mean(values));
-    const weakest = values.indexOf(Math.min(...values));
+    const score = result?.score ?? 88;
+    const metrics = [result?.match && result.comparable ? 'Match' : 'Reading', 'Shapes', 'Alignment'];
+    const weakest = values.indexOf(Math.min(...values.filter(Number.isFinite)));
     const character = characters[score >= 93 ? 3 : score >= 82 ? 4 : weakest];
     const line = character[reaction + 1];
     ctx.fillStyle = navy;
@@ -211,7 +81,7 @@
     label(String(score), 57, 355, 269, cream);
     const offset = ctx.measureText(String(score)).width;
     label('/ 100', 68 + offset, 349, 60, yellow);
-    label('Consistency score', 70, 417, 44, cream, '"DM Sans", sans-serif', 500);
+    label('Handwriting estimate', 70, 417, 44, cream, '"DM Sans", sans-serif', 500);
     sticker(reaction);
     ctx.fillStyle = '#ffffff4d';
     ctx.fillRect(66, 476, 948, 3);
@@ -220,18 +90,15 @@
     values.forEach((value, i) => {
       const x = 70 + i * 326;
       label(metrics[i], x, 785, 36, cream, '"DM Sans", sans-serif', 600);
-      label(String(value), x + 212, 785, 36, yellow);
+      label(value === null ? '—' : String(value), x + 212, 785, 36, yellow);
       bar(x, 815, 280, '#ffffff44');
-      bar(x, 815, 2.8 * value, yellow);
+      if (value !== null) bar(x, 815, 2.8 * value, yellow);
     });
     label('HANDWRITING CLUB     ✳     INKBACK', 70, 911, 30, cream, '"DM Sans", sans-serif', 700);
     card.setAttribute('aria-label', (result ? '' : 'Sample. ') + score + ' out of 100. ' + character[0] + '. ' + line + ' ' +
-      metrics.map((key, i) => key + ' ' + values[i]).join(', '));
+      metrics.map((key, i) => key + ' ' + (values[i] ?? 'unscored')).join(', '));
     if (!result) return;
     card.dataset.reaction = line;
-    $('score-tip').textContent = score >= 92
-      ? 'Try the same passage at your everyday pace. See if the lines stay as consistent.'
-      : tips[weakest];
     exportFile = null;
     $('share-score').hidden = true;
     const version = ++revision;
@@ -245,32 +112,167 @@
   const status = $('score-status');
   const drop = document.querySelector('.score-drop');
   const input = $('score-file');
-  let request = 0;
+  const reference = $('reference');
+  let request = 0, page, focus, before, retrying = false;
+
+  function showFocus(index) {
+    focus = result.issues[index];
+    const { token, issue, sample, how, test, word } = focus;
+    for (const [i, button] of [...$('focus-choices').children].entries()) {
+      button.setAttribute('aria-pressed', String(i === index));
+    }
+    $('observation').textContent = (word ? 'In “' + word + '” · ' : '') + issue;
+    $('drill-sample').textContent = sample;
+    $('drill-how').textContent = how;
+    $('drill-check').textContent = test;
+    const canvas = $('letter-detail');
+    const line = (token || page.tokens[0]).line;
+    $('crop-label').hidden = !token;
+    const original = document.createElement('canvas');
+    const { width, height } = line.source;
+    original.width = width;
+    original.height = height;
+    original.getContext('2d').putImageData(line.source, 0, 0);
+    const zoom = canvas.getContext('2d');
+    const crop = Math.min(width, height * 3.55);
+    const x = Math.max(0, Math.min(width - crop, (token?.x ?? width / 2) - crop / 2));
+    const scale = canvas.height / height;
+    const offset = (canvas.width - crop * scale) / 2;
+    zoom.fillStyle = '#fff';
+    zoom.fillRect(0, 0, canvas.width, canvas.height);
+    zoom.drawImage(original, x, 0, crop, height, offset, 0, crop * scale, canvas.height);
+    if (token) {
+      zoom.fillStyle = '#ffbf0060';
+      zoom.fillRect(offset + (token.left - x) * scale, 0, (token.right - token.left) * scale, canvas.height);
+    }
+    canvas.setAttribute('aria-label', token ? 'Enlarged ink around the presumed ' + token.char : 'Part of your first line');
+  }
+
+  function update() {
+    if (!page) return;
+    result = InkbackCoach.assess(page, reference.value);
+    const { match, comparable, issues, score, values, target } = result;
+    const checked = page.checks.length;
+    const passed = page.checks.filter(c => c.pass).length;
+    $('score-evidence').textContent = page.tokens.length + ' letters read · ' + (checked < 3
+      ? 'Too few separate letters for a shape score.'
+      : passed + ' of ' + checked + ' shape checks passed.');
+    $('match-summary').textContent = !comparable
+      ? 'Check that the text covers the entire photo. Using the automatic estimate for now.'
+      : match ? match.score + '% letter match · ' + match.changes.length + ' differences'
+      : 'Enter the original words for a letter-by-letter comparison.';
+    const uncertain = new Set();
+    if (match && comparable) {
+      for (const change of match.changes) uncertain.add(page.tokens[change.index]);
+    } else {
+      for (const change of page.repeat.changes) uncertain.add(page.tokens[change.index]);
+      for (const t of page.tokens) if (t.p < .62) uncertain.add(t);
+    }
+    const text = document.createDocumentFragment();
+    for (const [i, line] of page.lines.entries()) {
+      if (i) text.append('\n');
+      for (const t of line.letters) {
+        if (!uncertain.has(t)) text.append(t.char);
+        else {
+          const mark = document.createElement('mark');
+          mark.textContent = t.char;
+          text.append(mark);
+        }
+      }
+    }
+    $('transcript').replaceChildren(text);
+    $('focus-choices').replaceChildren(...issues.map((item, i) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = item.title;
+      button.addEventListener('click', () => showFocus(i));
+      return button;
+    }));
+    showFocus(0);
+    const rewrite = $('rewrite-status');
+    rewrite.textContent = '';
+    if (before) {
+      const earlier = InkbackCoach.assess(before, reference.value);
+      const shared = target && comparable && earlier.comparable;
+      if (shared) {
+        rewrite.textContent = 'Letter match · First try ' + earlier.values[0] + '% → Rewrite ' + values[0] + '%';
+        if (earlier.values[1] !== null && values[1] !== null) {
+          rewrite.textContent += ' · Shapes ' + earlier.values[1] + ' → ' + values[1];
+        }
+      } else if (!target && InkbackCoach.assess(before, page.actual).match.score >= 75) {
+        rewrite.textContent = 'Reading estimate · First try ' + before.reading + ' → Rewrite ' + page.reading +
+          '. Add the original text above to check both readings.';
+      } else rewrite.textContent = 'Enter the original sentence above to compare both attempts against the same words.';
+    }
+    status.textContent = 'Handwriting estimate · ' + score + '/100' +
+      (uncertain.size ? ' · Check the highlighted letters.' : '');
+    draw();
+  }
+
+  $('use-sample').addEventListener('click', () => {
+    $('reference-area').hidden = false;
+    reference.value = $('suggested-line').textContent;
+    update();
+    if (!page) status.textContent = 'Sentence selected. Upload a photo of your copy.';
+  });
+  reference.addEventListener('input', update);
+  $('drill-workbook').addEventListener('click', () => {
+    const saved = (() => {
+      try { return JSON.parse(localStorage.getItem('inkback.journey.v1'))?.hand; } catch { return null; }
+    })();
+    try {
+      const font = saved === 'cursive' ? 'Dancing Script' : saved === 'semi' ? 'Caveat' : 'Patrick Hand';
+      window.InkbackDrafts.send('workbook', { source: 'home', message: focus.sample, font });
+    } catch {
+      $('rewrite-status').textContent = 'Copy the practice line into Workbooks. Browser storage is unavailable.';
+    }
+  });
+  $('compare-again').addEventListener('click', () => {
+    retrying = true;
+    input.click();
+  });
+  input.addEventListener('cancel', () => { retrying = false; });
+  drop.addEventListener('click', event => { if (event.target !== input) retrying = false; });
+
   async function pick(file) {
     if (!file) return;
     const token = ++request;
-    result = null;
-    revision++;
-    exportFile = null;
-    $('score-result').hidden = true;
-    $('score-label').textContent = 'Choose a photo ↑';
+    const comparison = retrying ? page : null;
+    retrying = false;
     status.removeAttribute('data-error');
-    status.textContent = 'Looking for lines of ink…';
-    draw();
+    status.textContent = 'Finding your writing…';
+    $('rewrite-status').textContent = '';
+    $('compare-again').disabled = true;
+    if (comparison) $('rewrite-status').textContent = 'Reading your second attempt…';
     try {
-      const data = await analyse(file);
+      const lines = await InkbackPage.prepare(file);
       if (token !== request) return;
-      result = data;
+      status.textContent = 'Loading the English reader…';
+      const { recognise } = await import('./recognition/reader.mjs');
+      await recognise(lines, index => {
+        if (token !== request) throw new Error('Cancelled');
+        status.textContent = 'Reading line ' + index + ' of ' + lines.length + '…';
+      });
+      if (token !== request) return;
+      const next = InkbackCoach.prepare(lines);
+      before = comparison;
+      page = { ...next, lines };
       reaction = Math.floor(Math.random() * 3);
-      draw();
-      $('score-result').hidden = false;
-      $('score-label').textContent = 'Try another ↑';
-      status.textContent = data.rows + ' lines detected · ' + Math.round(mean(data.values)) + '/100 for consistency.';
-      if (matchMedia('(max-width: 760px)').matches) status.scrollIntoView({ block: 'start' });
+      for (const id of ['reading', 'reference-area', 'score-result', 'letter-coach']) $(id).hidden = false;
+      $('reader-size').hidden = true;
+      $('score-label').textContent = 'New photo ↑';
+      update();
+      if (comparison) $('letter-coach').scrollIntoView({ block: 'start' });
+      else if (matchMedia('(max-width: 760px)').matches) status.scrollIntoView({ block: 'start' });
     } catch (error) {
       if (token !== request) return;
       status.setAttribute('data-error', '');
-      status.textContent = error.message || retry;
+      const message = /^(Too few|I couldn|Choose a|This photo|Use a larger)/.test(error.message)
+        ? error.message : 'The reader couldn’t start. Check your connection and try a browser with WebAssembly support.';
+      status.textContent = message + (page ? ' Your previous result is still shown.' : '');
+      if (comparison) $('rewrite-status').textContent = status.textContent;
+    } finally {
+      if (token === request) $('compare-again').disabled = false;
     }
   }
   input.addEventListener('change', () => {

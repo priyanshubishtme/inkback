@@ -12,6 +12,14 @@ window.InkbackCoach = (() => {
     line: ['Steady the baseline', 'We rode home in the rain.', 'Slip a ruled sheet below your paper. Rest the bodies of the letters on one guide, then remove it for a second copy.', 'Lay a ruler under your sentence. Which letters drift away?'],
     recall: ['Write from memory', 'A clear line at a steady pace.', 'Copy a word slowly. Cover it, write it from memory and compare the two versions. Repeat at your everyday speed.', 'Wait a minute and read your second copy without the model.']
   };
+  const letters = {
+    b: ['b d   bell   boat', 'Start b at the top of its stem. Come down to the line, retrace halfway up and round out to the right. Close the curve against the stem.', 'Compare b and d. Is the stem on the left for b and on the right for d?'],
+    a: ['a o   rain   away', 'Draw a small oval, close it at the top right, then come down the right side to the baseline.', 'Can you distinguish a from an open u?'],
+    d: ['d a   dad   door', 'Make a small oval first. Take the right side up to a tall stem and come back down to the baseline.', 'Compare the stems on d and a. Does d rise above the oval?'],
+    j: ['j i   joy   join', 'Start at the height of i. Drop below the baseline and turn left. Add a dot above the stem.', 'Can you see the dot and tail without reading the rest of the word?'],
+    p: ['p q   pen   paper', 'Start at the small letter guide. Drop below the line, retrace upward and close the bowl on the right.', 'Check that the stem falls below the line and the bowl sits on it.'],
+    y: ['y u   you   play', 'Write a small u, then take the right stroke below the line and curve back left.', 'Can you tell y from u without the surrounding letters?']
+  };
   const family = c => /[ce]/i.test(c) ? 'opening' : /[gqypj]/i.test(c) ? 'tail'
     : /[aodb]/i.test(c) ? 'bowl' : /[mnr]/i.test(c) ? 'arch' : /i/i.test(c) ? 'dot'
     : /[tf]/i.test(c) ? 'cross' : /[lhk]/i.test(c) ? 'tall' : /[uvw]/i.test(c) ? 'slant' : 'recall';
@@ -67,7 +75,7 @@ window.InkbackCoach = (() => {
     const match = target ? align(actual, target) : null;
     const comparable = !match || (target.length >= 6 && match.score >= 40);
     const issues = [];
-    function add(token, issue, drill) {
+    function add(token, issue, drill, wanted = token?.char) {
       if (issues.length >= 3 || issues.some(i => i.drill === drill)) return;
       const at = token?.line.letters.indexOf(token);
       let word = '';
@@ -78,14 +86,15 @@ window.InkbackCoach = (() => {
         while (end < group.length && letter(group[end].char)) end++;
         word = group.slice(start, end).map(t => t.char).join('');
       }
-      const [title, sample, how, test] = drills[drill];
+      const [title, ...practice] = drills[drill];
+      const [sample, how, test] = (drill !== 'size' && letters[wanted]) || practice;
       issues.push({ token, word, issue, drill, title, sample, how, test });
     }
     if (match && comparable) {
       for (const { index, wanted, seen } of match.changes) {
         const message = wanted && seen ? 'Expected “' + wanted + '”. The reader saw “' + seen + '”.'
           : wanted ? 'The reader may have missed “' + wanted + '” near here.' : 'The reader picked up an extra “' + seen + '”.';
-        add(tokens[index], message, family(wanted || seen));
+        add(tokens[index], message, family(wanted || seen), wanted || seen);
       }
     }
     for (const check of checks.filter(c => !c.pass)) add(check.token, check.issue, check.drill);
