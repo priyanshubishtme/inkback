@@ -115,37 +115,21 @@
   const reference = $('reference');
   let request = 0, page, focus, before, retrying = false;
 
-  function showFocus(index) {
-    focus = result.issues[index];
-    const { token, issue, sample, how, test, word } = focus;
+  const photo = $('review-photo');
+  let photoUrl, pickedMark;
+  const viewer = InkbackHighlights.viewer(photo, $('photo-marks'), $('letter-detail'), showFocus);
+
+  function showFocus(item) {
+    focus = item;
+    pickedMark = true;
+    $('drill-sample').style.fontFamily = item.joined ? '"Dancing Script", cursive' : '';
     for (const [i, button] of [...$('focus-choices').children].entries()) {
-      button.setAttribute('aria-pressed', String(i === index));
+      button.setAttribute('aria-pressed', String(result.issues[i].drill === item.drill));
     }
-    $('observation').textContent = (word ? 'In “' + word + '” · ' : '') + issue;
-    $('drill-sample').textContent = sample;
-    $('drill-how').textContent = how;
-    $('drill-check').textContent = test;
-    const canvas = $('letter-detail');
-    const line = (token || page.tokens[0]).line;
-    $('crop-label').hidden = !token;
-    const original = document.createElement('canvas');
-    const { width, height } = line.source;
-    original.width = width;
-    original.height = height;
-    original.getContext('2d').putImageData(line.source, 0, 0);
-    const zoom = canvas.getContext('2d');
-    const crop = Math.min(width, height * 3.55);
-    const x = Math.max(0, Math.min(width - crop, (token?.x ?? width / 2) - crop / 2));
-    const scale = canvas.height / height;
-    const offset = (canvas.width - crop * scale) / 2;
-    zoom.fillStyle = '#fff';
-    zoom.fillRect(0, 0, canvas.width, canvas.height);
-    zoom.drawImage(original, x, 0, crop, height, offset, 0, crop * scale, canvas.height);
-    if (token) {
-      zoom.fillStyle = '#ffbf0060';
-      zoom.fillRect(offset + (token.left - x) * scale, 0, (token.right - token.left) * scale, canvas.height);
-    }
-    canvas.setAttribute('aria-label', token ? 'Enlarged ink around the presumed ' + token.char : 'Part of your first line');
+    $('observation').textContent = item.outline ? InkbackHighlights.describe(item) : item.issue;
+    $('drill-sample').textContent = item.sample;
+    $('drill-how').textContent = item.how;
+    $('drill-check').textContent = item.test;
   }
 
   function update() {
@@ -154,9 +138,10 @@
     const { match, comparable, issues, score, values, target } = result;
     const checked = page.checks.length;
     const passed = page.checks.filter(c => c.pass).length;
+    const joined = page.checks.filter(c => c.token.joined).length;
     $('score-evidence').textContent = page.tokens.length + ' letters read · ' + (checked < 3
-      ? 'Too few separate letters for a shape score.'
-      : passed + ' of ' + checked + ' shape checks passed.');
+      ? 'Too few clear shapes for a score.'
+      : passed + ' of ' + checked + ' shape checks passed.') + (joined ? ' ' + joined + ' checks on joined letters.' : '');
     $('match-summary').textContent = !comparable
       ? 'Check that the text covers the entire photo. Using the automatic estimate for now.'
       : match ? match.score + '% letter match · ' + match.changes.length + ' differences'
@@ -185,10 +170,16 @@
       const button = document.createElement('button');
       button.type = 'button';
       button.textContent = item.title;
-      button.addEventListener('click', () => showFocus(i));
+      button.addEventListener('click', () => {
+        const index = result.spots.indexOf(item);
+        viewer.select(index);
+        if (index < 0) showFocus(item);
+      });
       return button;
     }));
-    showFocus(0);
+    viewer.set(InkbackHighlights.collect(page, result), result.spots.indexOf(issues[0]));
+    if (!issues[0].token) showFocus(issues[0]);
+    pickedMark = false;
     const rewrite = $('rewrite-status');
     rewrite.textContent = '';
     if (before) {
@@ -221,7 +212,7 @@
       try { return JSON.parse(localStorage.getItem('inkback.journey.v1'))?.hand; } catch { return null; }
     })();
     try {
-      const font = saved === 'cursive' ? 'Dancing Script' : saved === 'semi' ? 'Caveat' : 'Patrick Hand';
+      const font = saved === 'cursive' || (!saved && focus.joined) ? 'Dancing Script' : saved === 'semi' ? 'Caveat' : 'Patrick Hand';
       window.InkbackDrafts.send('workbook', { source: 'home', message: focus.sample, font });
     } catch {
       $('rewrite-status').textContent = 'Copy the practice line into Workbooks. Browser storage is unavailable.';
@@ -229,7 +220,8 @@
   });
   $('to-journey').addEventListener('click', () => {
     try {
-      sessionStorage.setItem('inkback:review', JSON.stringify(InkbackCoach.summary(page, reference.value)));
+      const summary = InkbackCoach.summary(page, reference.value);
+      sessionStorage.setItem('inkback:review', JSON.stringify(pickedMark ? InkbackCoach.prioritise(summary, focus) : summary));
       location.assign('journey/?review=1');
     } catch {
       $('rewrite-status').textContent = 'Browser storage is unavailable. Use Photos in Journey to analyse this page.';
@@ -263,6 +255,8 @@
       });
       if (token !== request) return;
       const next = InkbackCoach.prepare(lines);
+      if (photoUrl) URL.revokeObjectURL(photoUrl);
+      photo.src = photoUrl = URL.createObjectURL(file);
       before = comparison;
       page = { ...next, lines };
       reaction = Math.floor(Math.random() * 3);

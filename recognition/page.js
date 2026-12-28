@@ -137,7 +137,7 @@ window.InkbackPage = (() => {
       for (let row = start; row <= end; row++) {
         ink.set(mask.subarray(row * w + left, row * w + right), (row - top) * source.width);
       }
-      lines.push({ source, ink, height, wobble: deviation(centers) / height });
+      lines.push({ source, ink, height, photo: { left, top: top - pad, tilt, w, h }, wobble: deviation(centers) / height });
     }
     if (!lines.length || lines.length > 8) throw new Error(retry);
     return lines;

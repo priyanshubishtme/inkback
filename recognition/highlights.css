@@ -1,0 +1,55 @@
+.ink-photo {
+  display: block;
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+  background: #f4f2ea;
+}
+.ink-photo img:not([hidden]) { display: block; width: 100%; height: auto; max-height: 420px; object-fit: contain; }
+.ink-photo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.ink-photo polygon {
+  stroke: #164DA8;
+  fill: #487FE32E;
+  stroke-width: 2;
+  stroke-dasharray: 4 2;
+  vector-effect: non-scaling-stroke;
+  cursor: pointer;
+}
+.ink-photo .shape { stroke: #B7390A; fill: #E8662B30; stroke-dasharray: none; }
+.ink-photo .active, .ink-photo polygon:hover {
+  stroke-width: 3;
+  fill: #FFC62B70;
+  filter: drop-shadow(0 0 1px white);
+}
+.ink-controls { margin: 12px 0 20px; }
+.ink-nav, .ink-key { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ink-nav strong { font-size: 16px; color: var(--accent-dark); }
+.ink-nav button {
+  font-size: 20px;
+  color: var(--accent-dark);
+  background: var(--paper);
+  padding: 4px 10px;
+  border: 1px solid var(--line);
+  min-width: 42px;
+  min-height: 42px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.ink-nav button:hover { background: #f2eedf; }
+.ink-nav .ink-toggle { margin-left: auto; font-size: 14px; font-weight: 600; }
+.ink-controls p { margin: 8px 0 0; font-size: 14px; line-height: 1.45; }
+.ink-key span { display: inline-flex; align-items: center; gap: 6px; margin-right: 12px; }
+.ink-key span::before { content: ''; border: 2px solid #B7390A; width: 13px; height: 13px; background: #E8662B30; }
+.ink-key span + span::before { border: 2px dashed #164DA8; background: #487FE32E; }
+.ink-hint { color: var(--muted); }
+.ink-controls [hidden], #letter-detail[hidden], .ink-photo[hidden] { display: none; }
+#home-photo { border: 1px solid var(--line); border-radius: 12px; }
+#day-guide, #day-guide canvas { width: 100%; }
+#day-guide canvas { height: auto; border-radius: 10px; border: 1px solid var(--line); }
+#day-guide { line-height: 1.5; overflow-wrap: anywhere; }
+#day-guide p { margin-block: 8px; }
+#day-model { color: var(--accent-dark); font-size: 28px; white-space: pre-wrap; }
+#day-guide #day-check { font-weight: 600; }
+.image-frame:has(.ink-photo) { flex: none; }
+#photos .day-one-grid > * { min-width: 0; }
+#photos .ink-photo:has(img[hidden]) { display: none; }

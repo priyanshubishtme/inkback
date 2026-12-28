@@ -13,6 +13,14 @@ window.InkbackCoach = (() => {
     recall: ['Write from memory', 'A clear line at a steady pace.', 'Copy a word slowly. Cover it, write it from memory and compare the two versions. Repeat at your everyday speed.', 'Wait a minute and read your second copy without the model.']
   };
   const letters = {
+    s: ['s   sea   sun', 'Begin with a small rising curve and turn back towards the baseline. Leave a clear space before the next letter.', 'Does the s stay distinct from the join that follows?'],
+    x: ['x   six   box', 'Make the first diagonal, then cross it midway with a short return stroke.', 'Can you see the crossing without reading the word?'],
+    z: ['z   zip   zigzag', 'Finish the first turn before starting the diagonal. Let the bottom stroke lead into the next letter.', 'Can you tell z from a rounded s?'],
+    k: ['k   kite   look', 'Bring the tall stem down to the line. Form the small arm at mid-height and take the leg down and out.', 'Can you see the arm and leg separately?'],
+    h: ['h   high   hill', 'Rise to the tall guide. Return to the line, retrace halfway and turn into one rounded arch.', 'Does the stem rise clearly above the arch?'],
+    l: ['l   ill   lily', 'Rise in a narrow loop, then come down to the baseline. Keep the next connecting stroke low.', 'Can you distinguish l from a short i?'],
+    i: ['i   ink   little', 'Keep the stem at small-letter height. Finish the word, then place a dot over the stem with a little air below it.', 'Can you match each dot to its own stem?'],
+    q: ['q   quiet   quick', 'Close the oval before dropping a straight tail below the line. Bring the tail out to the right.', 'Can you tell q from g without the rest of the word?'],
     b: ['b d   bell   boat', 'Start b at the top of its stem. Come down to the line, retrace halfway up and round out to the right. Close the curve against the stem.', 'Compare b and d. Is the stem on the left for b and on the right for d?'],
     a: ['a o   rain   away', 'Draw a small oval, close it at the top right, then come down the right side to the baseline.', 'Can you distinguish a from an open u?'],
     d: ['d a   dad   door', 'Make a small oval first. Take the right side up to a tall stem and come back down to the baseline.', 'Compare the stems on d and a. Does d rise above the oval?'],
@@ -71,7 +79,15 @@ window.InkbackCoach = (() => {
 
   function practice(drill, wanted) {
     const [title, ...standard] = drills[drill];
-    const [sample, how, test] = (drill !== 'size' && letters[wanted]) || standard;
+    let [sample, how, test] = (drill !== 'size' && letters[wanted]) || standard;
+    if (wanted && /^[a-z]$/.test(wanted) && !sample.includes(wanted)) {
+      sample = wanted + '   ' + wanted + wanted + '   ' + sample;
+    }
+    if (drill === 'size' && wanted) {
+      sample = 'o ' + wanted + ' o   ' + wanted + 'o   o' + wanted;
+      how = 'Draw two guides one small o apart. Bring “' + wanted + '” to the same height as o, then connect them with a light stroke.';
+    }
+    if (drill === 'recall' && letters[wanted]) return { title: 'Clarify the letter', sample, how, test };
     return { title, sample, how, test };
   }
 
@@ -80,9 +96,10 @@ window.InkbackCoach = (() => {
     const target = normalize(reference);
     const match = target ? align(actual, target) : null;
     const comparable = !match || (target.length >= 6 && match.score >= 40);
-    const issues = [];
-    function add(token, issue, drill, wanted = token?.char) {
-      if (issues.length >= 3 || issues.some(i => i.drill === drill)) return;
+    const issues = [], spots = [];
+    const positions = new Map(tokens.map((token, i) => [token, i]));
+    function add(token, issue, drill, wanted = token?.char, kind = 'reading') {
+      if (token && spots.some(item => item.token === token && item.drill === drill)) return;
       const at = token?.line.letters.indexOf(token);
       let word = '';
       if (token) {
@@ -92,7 +109,9 @@ window.InkbackCoach = (() => {
         while (end < group.length && letter(group[end].char)) end++;
         word = group.slice(start, end).map(t => t.char).join('');
       }
-      issues.push({ token, word, issue, drill, wanted, ...practice(drill, wanted) });
+      const item = { token, word, issue, drill, wanted, kind, ...practice(drill, wanted?.toLowerCase()) };
+      if (token) spots.push(item);
+      if (issues.length < 3 && !issues.some(i => i.drill === drill)) issues.push(item);
     }
     if (match && comparable) {
       for (const { index, wanted, seen } of match.changes) {
@@ -101,7 +120,7 @@ window.InkbackCoach = (() => {
         add(tokens[index], message, family(wanted || seen), wanted || seen);
       }
     }
-    for (const check of checks.filter(c => !c.pass)) add(check.token, check.issue, check.drill);
+    for (const check of checks.filter(c => !c.pass)) add(check.token, check.issue, check.drill, check.token.char, 'shape');
     if (!match || !comparable) {
       for (const change of page.repeat.changes) {
         const token = tokens[change.index];
@@ -115,16 +134,17 @@ window.InkbackCoach = (() => {
     if (!issues.length) add(null, 'No clear issue stood out. Try a recall round with the same words.', 'recall');
     const values = [match && comparable ? match.score : reading, shape, steady];
     const score = Math.round((values[0] * 5 + (shape ?? 0) * 4 + steady) / (shape === null ? 6 : 10));
-    return { values, score, issues, comparable, match, target };
+    spots.sort((a, b) => positions.get(a.token) - positions.get(b.token));
+    return { values, score, issues, spots, comparable, match, target };
   }
   // Store measurements and drill IDs only. Photos and transcripts are separate.
   function summary(page, reference = '') {
     const automatic = assess(page, '');
     const reviewed = reference ? assess(page, reference) : automatic;
-    const steps = reviewed.issues.map(({ drill, wanted, token, issue }) => ({
+    const steps = reviewed.issues.map(({ drill, wanted, token, kind }) => ({
       drill, letter: wanted?.toLowerCase() || '',
       reason: drill === 'line' ? 'line' : drill === 'recall' && !token ? 'review'
-        : page.checks.some(c => !c.pass && c.token === token && c.issue === issue) ? 'shape' : 'reading'
+        : kind
     }));
     const shapes = {};
     for (const { drill, token, pass } of page.checks) {
@@ -134,6 +154,14 @@ window.InkbackCoach = (() => {
       counts[1]++;
     }
     return { values: automatic.values, steps, checked: page.checks.length, shapes };
+  }
+
+  function prioritise(record, item) {
+    if (!item?.outline) return record;
+    const step = { drill: item.drill, letter: item.wanted.toLowerCase(), reason: item.kind, chosen: true };
+    const others = record.steps.filter(s => s.drill !== step.drill)
+      .map(({ drill, letter, reason }) => ({ drill, letter, reason }));
+    return { ...record, steps: [step, ...others].slice(0, 3) };
   }
 
   function validate(record) {
@@ -148,7 +176,9 @@ window.InkbackCoach = (() => {
       if (!item || typeof item.drill !== 'string' || !Object.hasOwn(drills, item.drill) ||
           typeof item.letter !== 'string' || !/^[a-z]?$/.test(item.letter) ||
           !['line','shape','reading','review'].includes(item.reason)) return null;
-      safe.push({ drill: item.drill, letter: item.letter, reason: item.reason });
+      const step = { drill: item.drill, letter: item.letter, reason: item.reason };
+      if (!safe.length && item.chosen === true) step.chosen = true;
+      safe.push(step);
     }
     const shapes = {};
     let total = 0;
@@ -161,5 +191,5 @@ window.InkbackCoach = (() => {
     }
     return { values, checked, steps: safe, shapes };
   }
-  return { prepare, assess, practice, summary, validate };
+  return { prepare, assess, practice, summary, prioritise, validate };
 })();

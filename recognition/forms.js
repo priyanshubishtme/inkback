@@ -1,20 +1,58 @@
-// A CTC peak is an approximate character position. Find the nearby ink valleys
-// and only measure individual forms where there is a clear boundary.
+// Work in line coordinates, keeping the inverse transform for photo annotations.
 window.InkbackForms = (() => {
   const median = values => [...values].sort((a,b) => a - b)[Math.floor(values.length / 2)];
 
+  // Upright stems concentrate ink in fewer columns. Search both slant directions
+  // independently for each line, with a small preference for no correction.
+  function straighten(line) {
+    const { width, height } = line.source;
+    const pad = Math.ceil(height * .35);
+    const w = width + pad * 2;
+    const pixels = [];
+    line.ink.forEach((v, i) => { if (v) pixels.push(i); });
+    const histogram = new Uint16Array(w);
+    let slope = 0, best = 0;
+    for (let step = -13; step <= 13; step++) {
+      const lean = step / 20;
+      histogram.fill(0);
+      for (const i of pixels) {
+        const shift = Math.round((Math.floor(i / width) - height / 2) * lean);
+        histogram[pad + i % width + shift]++;
+      }
+      let score = 0;
+      for (const n of histogram) score += n * n;
+      score *= 1 - Math.abs(lean) * .12;
+      if (score > best) { best = score; slope = lean; }
+    }
+    const ink = new Uint8Array(w * height);
+    for (let y = 0; y < height; y++) {
+      const shift = Math.round((y - height / 2) * slope);
+      ink.set(line.ink.subarray(y * width, (y + 1) * width), y * w + pad + shift);
+    }
+    line.slope = slope;
+    line.inset = pad;
+    return { ink, w, h: height };
+  }
+
   function locate(line) {
-    const { width: w, height: h } = line.source;
+    const { ink, w, h } = straighten(line);
     const columns = new Uint16Array(w);
-    line.ink.forEach((v, i) => { columns[i % w] += v; });
+    const runs = new Uint16Array(w);
+    for (let i = 0; i < ink.length; i++) {
+      if (!ink[i]) continue;
+      columns[i % w]++;
+      if (i < w || !ink[i - w]) runs[i % w]++;
+    }
+    const thin = Math.max(2, Math.min(line.height * .16, median([...columns].filter(Boolean)) * .8));
+    const cut = x => !columns[x] || (runs[x] === 1 && columns[x] <= thin);
     const edges = [0];
     for (let i = 1; i < line.letters.length; i++) {
-      const a = line.letters[i - 1].x;
-      const b = line.letters[i].x;
+      const a = line.letters[i - 1].x + line.inset;
+      const b = line.letters[i].x + line.inset;
       const mid = (a + b) / 2;
       let best = Infinity, edge = Math.floor(mid);
-      for (let x = Math.ceil(a + (b - a) * .12); x < b - (b - a) * .12; x++) {
-        const cost = columns[x] + Math.abs(mid - x) * .14;
+      for (let x = Math.ceil(a + (b - a) * .10); x < b - (b - a) * .10; x++) {
+        const cost = columns[x] + Math.abs(mid - x) * .5 + (cut(x) ? 0 : h * .22);
         if (cost < best) { edge = x; best = cost; }
       }
       edges.push(edge);
@@ -22,9 +60,10 @@ window.InkbackForms = (() => {
     edges.push(w);
     line.letters.forEach((token, i) => {
       const left = edges[i], right = edges[i + 1];
-      Object.assign(token, { line, left, right });
-      if (!/[a-z]/i.test(token.char) || token.p < .55) return;
-      if (columns[left] > 0 || (right < w && columns[right] > 0)) return;
+      const joined = Boolean(columns[left] || columns[right]);
+      const neighbours = [line.letters[i - 1]?.char, line.letters[i + 1]?.char].join('');
+      Object.assign(token, { line, left, right, joined, neighbours });
+      if (!/[a-z]/i.test(token.char)) return;
       let x0 = left, x1 = right - 1;
       while (x0 < x1 && !columns[x0]) x0++;
       while (x1 > x0 && !columns[x1]) x1--;
@@ -32,28 +71,58 @@ window.InkbackForms = (() => {
       const rows = new Uint16Array(h);
       for (let y = 0; y < h; y++) {
         for (let x = x0; x <= x1; x++) {
-          if (line.ink[y * w + x]) {
+          if (ink[y * w + x]) {
             rows[y]++;
             y0 = Math.min(y0, y);
             y1 = y;
           }
         }
       }
+      // Ignore a stray pixel or tip of a neighbouring crossbar at the cut.
+      while (y0 < y1 && rows[y0] <= 1) y0++;
+      while (y1 > y0 && rows[y1] <= 1) y1--;
       const width = x1 - x0 + 1, height = y1 - y0 + 1;
+      if (height > 0) token.bounds = { x0, y0, width, height };
+      if (!cut(left) || !cut(right) || token.p < (joined ? .78 : .55)) return;
       if (width < 3 || height < 8 || width > 1.65 * height || height < h * .21) return;
-      const shape = { x0, y0, width, height, rows };
+      if (joined) {
+        // Require a second reading at this location before measuring shared ink.
+        const agree = line.alternate.some(t => t.char === token.char && t.p > .55 &&
+          Math.abs(t.x - token.x) < width * .6);
+        if (!agree || width < line.height * .13 || width > line.height * 1.1) return;
+      }
+      const shape = { ...token.bounds, rows, joined };
       token.shape = shape;
-      shape.loop = hasCounter(line, shape);
+      shape.loop = hasCounter(ink, w, shape);
     });
   }
 
   // Flood-fill the paper outside the glyph. Enclosed paper is a counter (as in o).
-  function hasCounter(line, { x0, y0, width, height }) {
+  function hasCounter(ink, stride, { x0, y0, width, height }) {
     const w = width + 2, h = height + 2;
     const grid = new Uint8Array(w * h);
     for (let y = 0; y < height; y++) {
       for (let x = 0; x < width; x++) {
-        grid[(y + 1) * w + x + 1] = line.ink[(y0 + y) * line.source.width + x0 + x];
+        const pixel = (y0 + y) * stride + x0 + x;
+        grid[(y + 1) * w + x + 1] = ink[pixel];
+      }
+    }
+    // Bridge hairline breaks from thresholding. Keep a paper border for flood fill.
+    const gap = Math.min(4, Math.floor(Math.min(width, height) * .14));
+    const original = grid.slice();
+    for (let y = 1; y <= height; y++) {
+      for (let x = 1; x <= width; x++) {
+        const i = y * w + x;
+        if (!original[i]) continue;
+        for (const d of [1, w, w - 1, w + 1]) {
+          for (let k = 2; k <= gap + 1; k++) {
+            if (d !== 1 && y + k > height) break;
+            if (d === w - 1 ? x <= k : d !== w && x + k > width) break;
+            if (!original[i + k * d]) continue;
+            for (let j = 1; j < k; j++) grid[i + j * d] = 1;
+            break;
+          }
+        }
       }
     }
     const todo = [0];
@@ -74,15 +143,16 @@ window.InkbackForms = (() => {
     const checks = [];
     for (const line of lines) {
       locate(line);
-      const isolated = line.letters.filter(t => t.shape);
-      const bodies = isolated.filter(t => /[acemnorsuvwxz]/.test(t.char));
+      const measured = line.letters.filter(t => t.shape);
+      const bodies = measured.filter(t => /[acemnorsuvwxz]/.test(t.char));
       const body = median(bodies.map(t => t.shape.height));
-      for (const token of isolated) {
+      for (const token of measured) {
         const { shape, char } = token;
         function check(pass, issue, drill) {
           checks.push({ pass, issue, drill, token });
         }
-        if (/[oOabdqp]/.test(char)) {
+        // A cursive b or p may leave its bowl open by design.
+        if (/[oOadq]/.test(char) || (!shape.joined && /[bp]/.test(char))) {
           check(shape.loop, 'No clear enclosed space was visible inside this letter.', 'bowl');
         }
         if (/[ij]/.test(char)) {
@@ -91,10 +161,14 @@ window.InkbackForms = (() => {
         }
         if (bodies.length < 3 || !body) continue;
         const ratio = shape.height / body;
-        if (bodies.includes(token)) {
-          check(ratio >= .68 && ratio <= 1.38, 'This small letter differs in height from nearby small letters.', 'size');
+        // Adjacent tall strokes and capital crossbars can extend across the cut.
+        const crowded = /[A-Zbdfhklt]/.test(token.neighbours);
+        if (bodies.includes(token) && !(crowded && ratio > 1.38)) {
+          check(ratio >= .68 && ratio <= 1.38, ratio < .68
+            ? 'This letter looks shorter than nearby small letters.'
+            : 'This letter looks taller than nearby small letters.', 'size');
         }
-        if (/[bdhkl]/.test(char)) {
+        if (/[bdhkl]/.test(char) && !(shape.joined && crowded)) {
           check(ratio >= 1.16, 'This tall letter barely rises above the smaller letters.', 'tall');
         }
         if (/[gpqy]/.test(char)) {
@@ -105,5 +179,25 @@ window.InkbackForms = (() => {
     }
     return checks;
   }
-  return { inspect };
+  // Undo the local stem shear, line crop and camera tilt, in that order.
+  function outline(token, drill) {
+    const { line, bounds } = token;
+    const { source, slope, inset, photo } = line;
+    const { x0, y0, width, height } = bounds || {
+      x0: token.left, y0: 0, width: token.right - token.left, height: source.height
+    };
+    const margin = Math.max(1, line.height * .045);
+    const point = (x, y) => {
+      const px = photo.left + x - inset - (y - source.height / 2) * slope;
+      const py = photo.top + y + px * photo.tilt;
+      return [px / photo.w, py / photo.h];
+    };
+    const l = x0 - margin, r = x0 + width + margin;
+    const up = drill === 'dot' || drill === 'tall' ? height * .5 : 0;
+    const down = drill === 'tail' ? height * .45 : 0;
+    const t = Math.max(0, y0 - margin - up);
+    const b = Math.min(source.height, y0 + height + margin + down);
+    return [point(l, t), point(r, t), point(r, b), point(l, b)];
+  }
+  return { inspect, outline };
 })();

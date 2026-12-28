@@ -77,7 +77,8 @@ window.InkbackPersonal = (() => {
     const matched = comparison.match.score >= 70;
     const record = coach.summary(page, matched ? benchmark : '');
     record.match = matched ? comparison.match.score : null;
-    return { record, transcript: page.text };
+    const marks = InkbackHighlights.collect(page, matched ? comparison : coach.assess(page, ''));
+    return { record, transcript: page.text, marks };
   }
 
   function describe(step) {
@@ -93,11 +94,11 @@ window.InkbackPersonal = (() => {
     const ranked = state.reviews[source].steps.map(step => {
       const repeats = days.slice(1, 4).filter(d => state.reviews[d].steps.some(s => s.drill === step.drill)).length;
       return { ...step, repeats };
-    }).sort((a,b) => b.repeats - a.repeats);
+    }).sort((a,b) => Number(!!b.chosen) - Number(!!a.chosen) || b.repeats - a.repeats);
     const age = day - source;
     const step = ranked[age % ranked.length];
     const exercise = coach.practice(step.drill, step.letter);
-    const stage = (Math.floor(age / ranked.length) + step.repeats) % 3;
+    const stage = (Math.floor(age / ranked.length) + (step.chosen ? 0 : step.repeats)) % 3;
     const { letter, drill } = step;
     const word = words[letter];
     const lead = word ? letter + ' ' + letter + '   ' + word : '';
@@ -143,7 +144,7 @@ window.InkbackPersonal = (() => {
   }
   const metrics = ['Reading', 'Letter shapes', 'Alignment'];
   const display = value => value == null ? '—' : String(value);
-  // Compare like with like. An absent or joined letter is never counted as a pass.
+  // Compare like with like. An unmeasured letter is never counted as a pass.
   function shapeHistory(state, day) {
     const list = $('shape-history');
     list.replaceChildren();
@@ -184,7 +185,7 @@ window.InkbackPersonal = (() => {
       cell.innerHTML = '<span></span><strong></strong><small></small>';
       cell.children[0].textContent = name;
       cell.children[1].textContent = first === latest ? display(a) : display(a) + ' → ' + display(b);
-      cell.children[2].textContent = a == null || b == null ? 'Too few separate letters'
+      cell.children[2].textContent = a == null || b == null ? 'Too few clear shapes'
         : first === latest ? 'Out of 100' : delta ? (delta > 0 ? '+' : '') + delta + (Math.abs(delta) === 1 ? ' point' : ' points') : 'No change';
       return cell;
     });

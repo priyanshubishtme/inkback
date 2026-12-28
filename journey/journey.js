@@ -656,7 +656,7 @@
       state.counts = {};
       state.reviews = {};
       jobs.clear();
-      transcripts.clear();
+      readings.clear();
       messages.clear();
       clearSample();
       state.practiceDates = [];
@@ -781,7 +781,18 @@
   let activeBlob;
   const jobs = new Map();
   const messages = new Map();
-  const transcripts = new Map();
+  const readings = new Map();
+  let selectedMark;
+  const viewer = InkbackHighlights.viewer($('#day1-preview'), $('#day-marks'), $('#day-crop'), item => {
+    selectedMark = item;
+    $('#practise-mark').textContent = 'Practise “' + item.wanted + '” today →';
+    $('#day-observation').textContent = InkbackHighlights.describe(item);
+    $('#day-model').textContent = item.sample;
+    $('#day-model').style.fontFamily = plan.hands[state.hand][1];
+    $('#day-how').textContent = item.how;
+    $('#day-check').textContent = item.test;
+  });
+  let shown;
   const keyForDay = day => photoKey(day === 1 ? 'day1' : 'lesson', day);
   const fileInput = $('#day1-upload');
 
@@ -796,10 +807,18 @@
     $('#analysis-result').textContent = record ?
       'Reading ' + record.values[0] + ' · Shapes ' + (record.values[1] ?? '—') + ' · Alignment ' + record.values[2] +
       (record.match == null ? '' : ' · Sentence match ' + record.match + '%') : '';
-    $('#photo-text').textContent = transcripts.get(day) || '';
-    $('#reader-note').hidden = !transcripts.has(day);
+    const reading = activeBlob && readings.get(day);
+    if (shown !== reading) {
+      shown = reading;
+      $('#day-guide').hidden = !reading;
+      $('#day-correction').hidden = !reading?.marks.length;
+      viewer.set(reading?.marks || []);
+    }
+    $('#photo-text').textContent = reading?.transcript || '';
+    $('#reader-note').hidden = !reading;
     $('#read-saved').hidden = !activeBlob || busy;
-    $('#read-saved').textContent = record ? 'Recheck photo' : 'Analyse saved photo';
+    $('#read-saved').textContent = reading ? 'Recheck photo' : record && !record.fromCard ? 'Show letter highlights' : 'Analyse saved photo';
+    $('#practise-mark').disabled = busy;
     $('#forget-review').hidden = !record || busy;
     $('#apply-day').textContent = 'Practise Day ' + day + ' →';
     $('#remove-day1-photo').hidden = !activeBlob;
@@ -879,7 +898,7 @@
           }
         }
         if (!current()) return;
-        transcripts.delete(day);
+        readings.delete(day);
         updateReview(day, null);
         if (day === photoDay) await choosePhotoDay(day);
       }
@@ -892,9 +911,13 @@
         displayReview();
       });
       if (!current()) return;
-      transcripts.set(day, result.transcript);
+      const reopening = existing && !readings.has(day);
+      readings.set(day, result);
       messages.delete(day);
-      updateReview(day, result.record);
+      if (reopening && state.reviews[day] && !state.reviews[day].fromCard) {
+        // Reopening highlights should preserve the original date and selected drill.
+        displayReview();
+      } else updateReview(day, result.record);
     } catch (error) {
       if (!current()) return;
       const reason = /^(Too few|I couldn|Use a larger|This photo|Choose a|The reader)/.test(error.message)
@@ -922,7 +945,7 @@
         state.latestPhotoDate = '';
       }
       messages.delete(day);
-      transcripts.delete(day);
+      readings.delete(day);
       if (!state.reviews[day]?.fromCard) updateReview(day, null);
       else saveState();
       if (photoDay === day) {
@@ -953,9 +976,17 @@
     });
     $('#clear-sample').addEventListener('click', clearSample);
     $('#read-saved').addEventListener('click', () => readPage(photoDay, activeBlob, true));
+    $('#practise-mark').addEventListener('click', () => {
+      const record = state.reviews[photoDay];
+      if (!record || !selectedMark) return;
+      state.reviews[photoDay] = InkbackCoach.prioritise(record, selectedMark);
+      saveState();
+      renderProgress();
+      selectLesson(photoDay);
+    });
     $('#forget-review').addEventListener('click', () => {
       messages.delete(photoDay);
-      transcripts.delete(photoDay);
+      readings.delete(photoDay);
       updateReview(photoDay, null);
     });
     $('#remove-day1-photo').addEventListener('click', removePhoto);

@@ -12,10 +12,12 @@
   <link rel="stylesheet" href="landing.css?v=ink2">
   <link rel="stylesheet" href="ink.css">
   <link rel="stylesheet" href="score.css?v=letters">
-  <script defer src="recognition/page.js"></script>
-  <script defer src="recognition/forms.js"></script>
-  <script defer src="recognition/coach.js?v=journey"></script>
-  <script defer src="score.js?v=journey"></script>
+  <link rel="stylesheet" href="recognition/highlights.css">
+  <script defer src="recognition/page.js?v=joins"></script>
+  <script defer src="recognition/highlights.js"></script>
+  <script defer src="recognition/forms.js?v=joins"></script>
+  <script defer src="recognition/coach.js?v=joins"></script>
+  <script defer src="score.js?v=joins"></script>
   <script defer src="script.js"></script>
   <script defer src="backup.js"></script>
   <script defer src="home.js?v=ink2"></script>
@@ -151,7 +153,7 @@
           <details class="score-about">
             <summary>How does the score work?</summary>
             <p>The reading estimate combines recognition confidence with agreement between two views of your photo. Enter the original text to use a letter match instead. We ignore case, spaces, punctuation and numbers.</p>
-            <p>Reading counts for 50%, letter shapes for 40% and alignment for 10%. We check visible loops, dots, heights and tails on letters we can isolate. With fewer than three checks, we leave shapes unscored and average the other two in a 5 to 1 ratio.</p>
+            <p>Reading counts for 50%, letter shapes for 40% and alignment for 10%. We check visible loops, dots, heights and tails on separate letters and clear joins. We adjust for slant and look for thin connecting strokes in cursive and semi-cursive. With fewer than three checks, we leave shapes unscored and average the other two in a 5 to 1 ratio.</p>
             <p>This is a machine estimate. Joined letters, shadows and camera angle can fool it. A photo can’t show stroke order or tell us your personality. Only the playful card goes into the download.</p>
           </details>
         </div>
@@ -171,12 +173,13 @@
         <section id="letter-coach" aria-labelledby="coach-title" hidden>
           <p class="eyebrow">On your page</p>
           <h3 id="coach-title">What to practise next</h3>
+          <div id="home-photo" class="ink-photo"><img id="review-photo" alt="Your uploaded handwriting"></div>
+          <div id="photo-marks"></div>
           <div id="focus-choices"></div>
           <div class="coach-grid">
             <div>
               <canvas id="letter-detail" width="710" height="200" role="img"></canvas>
-              <p id="observation"></p>
-              <p id="crop-label">The yellow area shows the reader’s approximate location. Check the photo before changing a letter.</p>
+              <p id="observation" aria-live="polite"></p>
             </div>
             <div>
               <p id="drill-sample"></p>

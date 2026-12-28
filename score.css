@@ -69,7 +69,7 @@
 .score-example { padding: 18px 20px; background: var(--paper); border-left: 3px solid var(--accent); }
 #suggested-line, #drill-sample { font: 32px/1.35 var(--hand); color: var(--accent-dark); margin: 8px 0; }
 #use-sample { margin: 0; font-size: 14px; text-align: left; }
-.score-copy #reader-size, #crop-label, #score-evidence, #match-summary { font-size: 14px; color: var(--muted); line-height: 1.5; }
+.score-copy #reader-size, #score-evidence, #match-summary { font-size: 14px; color: var(--muted); line-height: 1.5; }
 .score-copy .score-drop { margin-top: 14px; }
 .score-output, .score-copy, .coach-grid > div { min-width: 0; }
 #score-evidence { margin: 18px 0 12px; }
@@ -93,7 +93,6 @@
 .coach-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: clamp(18px,4vw,60px); }
 #letter-detail { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 12px; }
 #observation { margin: 12px 0 5px; font-weight: 700; overflow-wrap: anywhere; }
-#crop-label { margin: 0; }
 #drill-sample { margin-top: 0; font-size: clamp(28px,3vw,38px); border-bottom: 1px solid #b7c6de; white-space: pre-wrap; }
 .coach-grid ol { padding-left: 1.35em; margin: 12px 0 20px; }
 .coach-grid li + li { margin-top: 8px; }
