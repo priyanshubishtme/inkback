@@ -337,31 +337,6 @@
 /* Guided journey refinements */
 #views a[aria-disabled="true"] { opacity: .68; }
 #views a[aria-disabled="true"] .setup-lock { font-size: 11px; font-weight: 500; }
-.photos-practice-section { padding-bottom: 34px; }
-.photos-practice-section .lesson-photo-card {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 10px 22px;
-  padding: clamp(17px, 2.5vw, 26px);
-  border: 1px solid var(--line);
-  background: var(--paper);
-}
-.photos-practice-section .lesson-photo-card h3 { margin: 0; font-size: clamp(19px, 2vw, 24px); }
-.photos-practice-section .lesson-photo-card > p:not(.upload-status) { margin: 0; color: var(--ink-soft); line-height: 1.5; }
-.photos-practice-section .lesson-photo-card .upload-button { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
-.photos-practice-section .lesson-photo-card .upload-status { margin: 0; }
-.practice-photo-preview { grid-column: 1 / -1; min-height: 170px; max-height: 360px; }
-.practice-photo-preview .image-empty { display: grid; }
-.practice-photo-preview .image-empty[hidden] { display: none; }
-.practice-photo-preview img { width: 100%; max-height: 360px; object-fit: contain; }
-.practice-photo-preview img[hidden] { display: none; }
-.photos-practice-section .remove-photo { grid-column: 1 / -1; justify-self: start; }
-@media (max-width: 700px) {
-  .photos-practice-section .lesson-photo-card { grid-template-columns: 1fr; gap: 10px; }
-  .photos-practice-section .lesson-photo-card .upload-button { grid-column: 1; grid-row: auto; justify-self: start; }
-}
-
 @media screen {
   .journey-bar {
     display: flex;

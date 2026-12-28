@@ -1,6 +1,9 @@
 // This page keeps its progress in this browser. It does not send practice data to a server.
 (() => {
   const plan = window.InkbackPlan;
+  const personal = window.InkbackPersonal;
+  let transfer = personal.incoming();
+  let activeFocus;
   const stateKey = 'inkback.journey.v1';
   const mediaPrefix = 'inkback:journey:v1';
   const todayKey = () => {
@@ -33,8 +36,6 @@
   let selectedDay = 1;
   let strokeAnimationFrame = 0;
   let selectedImageLoad = 0;
-  let sessionLatestPhotoKey = '';
-  let sessionLatestPhotoDate = '';
   const sessionPhotos = new Map();
   const objectUrls = new Map();
 
@@ -123,6 +124,7 @@
   }
 
   readState();
+  state.reviews = personal.clean(state.reviews);
   if (!Object.hasOwn(plan.hands, state.hand)) state.hand = state.goal === 'cursive' ? 'cursive' : 'print';
   if (!Object.hasOwn(plan.scales, state.scale)) state.scale = 'normal';
   if (!['neater', 'faster'].includes(state.goal)) state.goal = 'neater';
@@ -168,14 +170,6 @@
       : `${mediaPrefix}:photo:lesson:${dayId}`;
   }
 
-  function photoLabel(key) {
-    if (!key) return '';
-    if (key.endsWith(':day1')) return 'Day 1 page';
-    const match = key.match(/:lesson:(\d+)$/);
-    const lesson = match ? lessons.find(item => item.id === Number(match[1])) : null;
-    return lesson ? `Day ${String(lesson.id).padStart(2, '0')} practice page` : 'Practice page';
-  }
-
   async function loadPhoto(key) {
     if (!key) return null;
     if (sessionPhotos.has(key)) return sessionPhotos.get(key);
@@ -209,16 +203,6 @@
     frame.classList.add('has-image');
   }
 
-  async function refreshDayOnePhoto() {
-    const blob = await loadPhoto(photoKey('day1'));
-    showPhoto('day1-preview', blob, 'Your saved Day 1 handwriting page');
-    showPhoto('comparison-day1', blob, 'Your Day 1 handwriting page');
-    $('#remove-day1-photo').hidden = !blob;
-    if (blob && $('#day1-upload-status').textContent.startsWith('No photo')) {
-      $('#day1-upload-status').textContent = 'Your Day 1 photo is saved on this device.';
-    }
-  }
-
   function currentStreak() {
     const dates = new Set(state.practiceDates);
     const today = todayKey();
@@ -246,6 +230,11 @@
     return new Date(year, month - 1, day).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
   }
 
+  function nextFocus(next) {
+    const focus = personal.focus(state, next.id);
+    return focus ? next.focus + '  ·  ' + focus.title : next.focus;
+  }
+
   function renderDailyPrompt() {
     const today = todayKey();
     const [year, month, day] = today.split('-').map(Number);
@@ -257,7 +246,7 @@
     $('#daily-title').textContent = isComplete ? 'Thirty days, well practised.' : `Up next · Day ${String(next.id).padStart(2, '0')}`;
     $('#daily-prompt').textContent = isComplete
       ? 'You’ve completed all 30 sessions. Revisit a favourite practice or keep writing in the way that feels like you.'
-      : next.focus;
+      : nextFocus(next);
     if (isComplete) {
       $('#daily-nudge').textContent = 'Your completed days and dates stay in your record. Take a look back whenever you like.';
     } else if (practicedToday) {
@@ -324,6 +313,14 @@
         const day = Number(button.dataset.dayId);
         const done = Boolean(completedDay(day));
         const current = !done && next.id === day;
+        const focus = personal.focus(state, day);
+        const topic = $('.topic', button);
+        topic.textContent = lessons[day - 1].title;
+        if (focus) {
+          const hint = document.createElement('small');
+          hint.textContent = focus.title;
+          topic.append(hint);
+        }
         if (done) count++;
         button.classList.toggle('is-complete', done);
         button.setAttribute('aria-current', current ? 'step' : 'false');
@@ -388,10 +385,11 @@
     $('#progress-fill').style.width = `${(count / totalDays) * 100}%`;
     $('#next-day-label').textContent = complete ? 'ALL 30 DAYS COMPLETE' : `UP NEXT · DAY ${String(next.id).padStart(2, '0')}`;
     $('#next-day-title').textContent = complete ? 'Choose a favourite session to revisit' : next.title;
-    $('#next-day-detail').textContent = complete ? 'Your full practice record is saved above.' : next.focus;
+    $('#next-day-detail').textContent = complete ? 'Your full practice record is saved above.' : nextFocus(next);
     $('#next-practice-button').textContent = complete ? 'Revisit Day 30' : `Start Day ${next.id} practice`;
     renderJourneyMap();
     renderPracticeRecord();
+    personal.renderHistory(state);
     renderPace();
     renderDailyPrompt();
   }
@@ -419,6 +417,12 @@
 
   function renderCopyTask(day) {
     const exercise = lessons[day - 1];
+    activeFocus = personal.focus(state, day);
+    personal.renderFocus(state, day, activeFocus);
+    const practice = activeFocus;
+    $('.print-prompt').textContent = practice
+      ? practice.title + ' · ' + practice.test
+      : 'Review your first attempt, then try again.';
     const language = 'en';
     const font = plan.hands[state.hand][1];
     for (const sample of [$('#copy-example'), $('#print-example')]) {
@@ -428,9 +432,14 @@
       sample.dataset.font = font;
     }
     const renderRows = () => {
-      if (exercise !== lessons[selectedDay - 1] || day !== selectedDay || $('#copy-example').dataset.font !== font) return;
+      if (practice !== activeFocus || exercise !== lessons[selectedDay - 1] || day !== selectedDay || $('#copy-example').dataset.font !== font) return;
       const layout = window.InkbackTracing.layout(font, 26);
       const prompts = layout.wrap(exercise[language]);
+      if (practice) {
+        const extra = layout.wrap(practice.model);
+        if (day === 1 || day === totalDays) prompts.push(...extra);
+        else prompts.unshift(...extra);
+      }
       $$('.print-lines > span').forEach((row, index) => {
         row.style.fontFamily = '"' + font + '", cursive';
         row.lang = language;
@@ -449,7 +458,10 @@
     try {
       window.InkbackDrafts.send('workbook', {
         source: 'journey',
-        message: example.textContent,
+        message: activeFocus ? (selectedDay === 1 || selectedDay === totalDays
+          ? [example.textContent, activeFocus.model] : [activeFocus.model, example.textContent]).join('\n') : example.textContent,
+        focusTitle: activeFocus?.title,
+        independent: activeFocus?.stage === 2,
         font: example.dataset.font,
         ...plan.scales[state.scale],
         goal: state.goal,
@@ -569,7 +581,7 @@
     renderContinue();
     $('#practice-feedback').textContent = '';
     const lesson = lessons.find(item => item.id === selectedDay) || lessons[0];
-    document.body.classList.toggle('hide-practice-photo', lesson.id === 1);
+    choosePhotoDay(lesson.id);
     $('#lesson-title').textContent = lesson.title;
     $('#lesson-overview').textContent = lesson.overview;
     $('#lesson-step').textContent = 'DAY ' + String(lesson.id).padStart(2, '0') + ' / 30';
@@ -603,29 +615,6 @@
     const checks = state.checks[String(lesson.id)] || {};
     $$('[data-check]').forEach(input => { input.checked = Boolean(checks[input.dataset.check]); });
 
-    const key = photoKey('lesson', lesson.id);
-    const inputId = `lesson-photo-input-${lesson.id}`;
-    $('#lesson-photo-card').innerHTML = `
-      <h3>Day ${lesson.id} · ${lesson.title}</h3>
-      <p>Keep a page from this session. Your photo stays on this device.</p>
-      <label class="button button-outline upload-button" for="${inputId}">Choose a practice image</label>
-      <input class="visually-hidden" id="${inputId}" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" data-upload-kind="lesson" data-day-id="${lesson.id}" aria-describedby="lesson-photo-status media-note">
-      <p class="upload-status" id="lesson-photo-status" role="status" aria-live="polite">No photo saved for this day.</p>
-      <div class="image-frame practice-photo-preview"><div class="image-empty"><span aria-hidden="true">▧</span><span>No page saved yet</span></div><img id="practice-photo-preview-image" alt="Saved practice page for Day ${lesson.id}" hidden></div>
-    `;
-    selectedImageLoad += 1;
-    const requestId = selectedImageLoad;
-    loadPhoto(key).then(blob => {
-      if (requestId !== selectedImageLoad) return;
-      $('#lesson-photo-status').textContent = blob
-        ? (mediaMode === 'ready' ? 'A compressed photo is saved on this device.' : 'A compressed photo is available for this visit.')
-        : 'No photo saved for this day.';
-      if (blob) {
-        showPhoto('practice-photo-preview-image', blob, `Saved practice page for Day ${lesson.id}`);
-        $('.practice-photo-preview .image-empty').hidden = true;
-        addLessonRemoveButton();
-      }
-    });
     $('#print-stop').textContent = `DAY ${String(lesson.id).padStart(2, '0')} / 30`;
     $('#print-title').textContent = lesson.title;
     $('#print-overview').textContent = lesson.overview;
@@ -641,6 +630,12 @@
       const goal = data.get('goal');
       const minutes = Number(data.get('minutes'));
       if (!Object.hasOwn(courses, goal) || ![5, 10, 20].includes(minutes)) return;
+      const sample = $('#sample-file').files[0];
+      if (sample && state.reviews[1] && !window.confirm('Replace the Day 1 photo and analysis with this sample?')) return;
+      if (transfer && !sample) state.reviews[1] = { ...transfer, fromCard: true, date: todayKey() };
+      transfer = null;
+      $('#setup-review').hidden = true;
+      clearSample();
       state.hand = data.get('hand');
       state.scale = data.get('scale');
       state.setupComplete = true;
@@ -651,13 +646,19 @@
       saveState();
       renderProfile();
       selectLesson(nextPracticeDay().id);
+      if (sample) readPage(1, sample);
       renderDailyPrompt();
     });
     $('#edit-goal').addEventListener('click', () => {
-      if (!window.confirm('Start a new path with a different handwriting style or goal? Your 30-day progress, word counts, notes and self-checks will reset. Saved photos will stay in Photos.')) return;
+      if (!window.confirm('Start a new path with a different handwriting style or goal? Your 30-day progress, analyses, word counts, notes and self-checks will reset. Saved photos will stay in Photos.')) return;
       state.completedDays = [];
       state.completedStops = [];
       state.counts = {};
+      state.reviews = {};
+      jobs.clear();
+      transcripts.clear();
+      messages.clear();
+      clearSample();
       state.practiceDates = [];
       state.streak = 0;
       state.lastPracticeDate = null;
@@ -776,115 +777,206 @@
     }
   }
 
-  function prettySize(bytes) {
-    return bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  let photoDay = 1;
+  let activeBlob;
+  const jobs = new Map();
+  const messages = new Map();
+  const transcripts = new Map();
+  const keyForDay = day => photoKey(day === 1 ? 'day1' : 'lesson', day);
+  const fileInput = $('#day1-upload');
+
+  function displayReview() {
+    const day = photoDay;
+    const record = state.reviews[day];
+    const busy = jobs.has(day);
+    $('#analysis-title').textContent = 'Day ' + day + ' · Handwriting check';
+    $('#analysis-status').textContent = messages.get(day) || (record
+      ? (record.fromCard ? 'From your Home scorecard' : 'From this day’s photo') + ' · ' + record.steps.map(personal.describe).join(' / ')
+      : 'A clear page will update your daily practice and workbook.');
+    $('#analysis-result').textContent = record ?
+      'Reading ' + record.values[0] + ' · Shapes ' + (record.values[1] ?? '—') + ' · Alignment ' + record.values[2] +
+      (record.match == null ? '' : ' · Sentence match ' + record.match + '%') : '';
+    $('#photo-text').textContent = transcripts.get(day) || '';
+    $('#reader-note').hidden = !transcripts.has(day);
+    $('#read-saved').hidden = !activeBlob || busy;
+    $('#read-saved').textContent = record ? 'Recheck photo' : 'Analyse saved photo';
+    $('#forget-review').hidden = !record || busy;
+    $('#apply-day').textContent = 'Practise Day ' + day + ' →';
+    $('#remove-day1-photo').hidden = !activeBlob;
+    $('#remove-day1-photo').textContent = record && !record.fromCard ? 'Remove photo and analysis' : 'Remove photo';
+    $('#remove-day1-photo').disabled = busy;
+    fileInput.disabled = busy;
+    $('#photo-label').textContent = busy ? 'Reading page…' : activeBlob ? 'Replace photo' : 'Choose a photo';
+    $('#photo-label').classList.toggle('busy', busy);
+    const pending = [...jobs.keys()].some(n => n <= selectedDay);
+    $('#copy-workbook').disabled = pending;
+    $('#print-sheet-button').disabled = pending;
+    $('#lesson-reading').textContent = pending ? 'Checking this page to personalise your practice…'
+      : messages.get(selectedDay) || '';
   }
 
-  async function handleUpload(input) {
-    const file = input.files && input.files[0];
-    if (!file) return;
-    const kind = input.dataset.uploadKind;
-    const dayId = Number(input.dataset.dayId || input.dataset.stopId || 0);
-    const status = kind === 'day1' ? $('#day1-upload-status') : $('#lesson-photo-status');
-    if (!file.type.startsWith('image/') || file.type === 'image/svg+xml') {
-      status.textContent = 'Please choose a JPG, PNG, WebP, GIF, BMP, or AVIF image.';
-      input.value = '';
+  async function choosePhotoDay(day) {
+    photoDay = day;
+    $('#photo-day').value = String(day);
+    $('#upload-day').textContent = 'Day ' + day + ' · ' + lessons[day - 1].title;
+    fileInput.dataset.uploadKind = day === 1 ? 'day1' : 'lesson';
+    $('#reader-note').open = false;
+    const request = ++selectedImageLoad;
+    activeBlob = null;
+    showPhoto('day1-preview', null, '');
+    $('#lesson-photo-status').textContent = '';
+    displayReview();
+    const blob = await loadPhoto(keyForDay(day));
+    if (request !== selectedImageLoad) return;
+    activeBlob = blob;
+    showPhoto('day1-preview', blob, 'Your Day ' + day + ' handwriting');
+    $('#lesson-photo-status').textContent = blob
+      ? (mediaMode === 'ready' ? 'Saved on this device.' : 'Available for this visit.') : '';
+    displayReview();
+  }
+
+  function updateReview(day, record) {
+    if (record) state.reviews[day] = { ...record, date: todayKey() };
+    else delete state.reviews[day];
+    saveState();
+    renderProgress();
+    if (record) personal.showDay(state, day);
+    renderCopyTask(selectedDay);
+    displayReview();
+  }
+
+  async function readPage(day, file, existing = false) {
+    if (!file || jobs.has(day)) return;
+    if (!file.type.startsWith('image/') || file.type === 'image/svg+xml' || file.size > 25 * 1024 * 1024) {
+      messages.set(day, 'Use a photo under 25 MB, such as JPG or PNG.');
+      displayReview();
       return;
     }
-    if (file.size > 25 * 1024 * 1024) {
-      status.textContent = 'That image is larger than 25 MB. Please choose a smaller photo.';
-      input.value = '';
-      return;
-    }
-    status.textContent = 'Preparing a smaller copy in your browser…';
-    input.value = '';
+    const job = {};
+    const current = () => jobs.get(day) === job;
+    jobs.set(day, job);
+    messages.set(day, 'Preparing your page…');
+    displayReview();
+    let prepared = false;
     try {
-      const blob = await compressImage(file);
-      const key = photoKey(kind, dayId);
-      sessionPhotos.set(key, blob);
-      if (kind === 'lesson') {
-        sessionLatestPhotoKey = key;
-        sessionLatestPhotoDate = todayKey();
-      }
-      const storeAvailable = await mediaReady;
-      let saved = false;
-      if (storeAvailable) {
-        try {
-          await window.InkbackMedia.save(key, blob);
-          saved = true;
-          if (kind === 'lesson') {
-            state.latestPhotoKey = key;
-            state.latestPhotoDate = todayKey();
-            saveState();
+      const blob = existing ? file : await compressImage(file);
+      if (!current()) return;
+      const key = keyForDay(day);
+      if (!existing) {
+        sessionPhotos.set(key, blob);
+        if (await mediaReady) {
+          if (!current()) return;
+          try {
+            await window.InkbackMedia.save(key, blob);
+            if (!current()) return;
+            if (day !== 1) {
+              state.latestPhotoKey = key;
+              state.latestPhotoDate = todayKey();
+            }
+          } catch {
+            mediaMode = 'unavailable';
+            renderStorageNote();
           }
-        } catch (error) {
-          mediaMode = 'unavailable';
-          renderStorageNote();
         }
+        if (!current()) return;
+        transcripts.delete(day);
+        updateReview(day, null);
+        if (day === photoDay) await choosePhotoDay(day);
       }
-      if (kind === 'day1') {
-        showPhoto('day1-preview', blob, 'Your Day 1 handwriting page');
-        $('#remove-day1-photo').hidden = false;
-        status.textContent = saved
-          ? `Saved on this device · ${prettySize(blob.size)} (from ${file.name}).`
-          : `Compressed to ${prettySize(blob.size)} for this visit. Photo storage is unavailable.`;
-      } else {
-        status.textContent = saved
-          ? `Saved on this device · ${prettySize(blob.size)} (from ${file.name}).`
-          : `Compressed to ${prettySize(blob.size)} for this visit. Photo storage is unavailable.`;
-      }
-      if (kind === 'lesson' && key === photoKey('lesson', selectedDay)) addLessonRemoveButton();
-      const currentLessonKey = photoKey('lesson', selectedDay);
-      if (kind === 'lesson' && key === currentLessonKey) {
-        showPhoto('practice-photo-preview-image', blob, `Saved practice page for Day ${selectedDay}`);
-        $('.practice-photo-preview .image-empty').hidden = true;
-        const lessonStatus = $('#lesson-photo-status');
-        if (lessonStatus) lessonStatus.textContent = status.textContent;
-      }
+      prepared = true;
+      messages.set(day, 'Loading the handwriting reader…');
+      displayReview();
+      const result = await personal.analyse(blob, lessons[0].en, index => {
+        if (!current()) throw new Error('Cancelled');
+        messages.set(day, 'Reading line ' + index + '…');
+        displayReview();
+      });
+      if (!current()) return;
+      transcripts.set(day, result.transcript);
+      messages.delete(day);
+      updateReview(day, result.record);
     } catch (error) {
-      status.textContent = error instanceof Error ? error.message : 'This photo could not be prepared. Please try another image.';
+      if (!current()) return;
+      const reason = /^(Too few|I couldn|Use a larger|This photo|Choose a|The reader)/.test(error.message)
+        ? error.message : 'Try a clearer photo or check your connection and retry.';
+      messages.set(day, (prepared ? 'Photo available. Analysis incomplete. ' : '') + reason);
+    } finally {
+      if (current()) {
+        jobs.delete(day);
+        displayReview();
+      }
     }
   }
 
-  async function removePhoto(kind, dayId) {
-    const key = photoKey(kind, dayId);
+  async function removePhoto() {
+    const day = photoDay;
+    const key = keyForDay(day);
+    if (jobs.has(day)) return;
+    jobs.set(day, {});
+    displayReview();
     try {
       if (await mediaReady) await window.InkbackMedia.remove(key);
       sessionPhotos.delete(key);
-      if (sessionLatestPhotoKey === key) {
-        sessionLatestPhotoKey = '';
-        sessionLatestPhotoDate = '';
-      }
       if (state.latestPhotoKey === key) {
         state.latestPhotoKey = '';
         state.latestPhotoDate = '';
-        saveState();
       }
-      if (kind === 'day1') {
-        showPhoto('day1-preview', null, 'Your saved Day 1 handwriting page');
-        $('#remove-day1-photo').hidden = true;
-        $('#day1-upload-status').textContent = 'Day 1 photo removed.';
-      } else {
-        if (selectedDay === dayId) {
-          selectedImageLoad += 1;
-          $('[data-remove-lesson-photo]')?.remove();
-          showPhoto('practice-photo-preview-image', null, `Saved practice page for Day ${dayId}`);
-          $('.practice-photo-preview .image-empty').hidden = false;
-          $('#lesson-photo-status').textContent = 'Photo removed.';
-        }
+      messages.delete(day);
+      transcripts.delete(day);
+      if (!state.reviews[day]?.fromCard) updateReview(day, null);
+      else saveState();
+      if (photoDay === day) {
+        await choosePhotoDay(day);
+        if (photoDay === day) $('#lesson-photo-status').textContent = 'Photo removed.';
       }
-    } catch (error) {
-      const status = kind === 'day1' ? $('#day1-upload-status') : $('#lesson-photo-status');
-      status.textContent = 'The photo could not be removed just now. Please try again.';
+    } catch {
+      messages.set(day, 'Could not remove this photo. Please try again.');
+    } finally {
+      jobs.delete(day);
+      displayReview();
     }
   }
 
+  function clearSample() {
+    $('#sample-file').value = '';
+    $('#sample-feedback').textContent = '';
+    $('#clear-sample').hidden = true;
+  }
+
+  function bindPhotos() {
+    for (let day = 1; day <= totalDays; day++) $('#photo-day').add(new Option('Day ' + day, String(day)));
+    $('#photo-day').addEventListener('change', event => choosePhotoDay(Number(event.target.value)));
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files[0];
+      fileInput.value = '';
+      readPage(photoDay, file);
+    });
+    $('#clear-sample').addEventListener('click', clearSample);
+    $('#read-saved').addEventListener('click', () => readPage(photoDay, activeBlob, true));
+    $('#forget-review').addEventListener('click', () => {
+      messages.delete(photoDay);
+      transcripts.delete(photoDay);
+      updateReview(photoDay, null);
+    });
+    $('#remove-day1-photo').addEventListener('click', removePhoto);
+    $('#photo-link').addEventListener('click', () => choosePhotoDay(selectedDay));
+    $('#apply-day').addEventListener('click', () => selectLesson(photoDay));
+    $('#review-days').addEventListener('click', event => {
+      const button = event.target.closest('[data-review-day]');
+      if (button) personal.showDay(state, Number(button.dataset.reviewDay));
+    });
+    $('#review-open').addEventListener('click', event => {
+      choosePhotoDay(Number(event.currentTarget.dataset.day));
+      plan.show('photos');
+    });
+  }
+
   function bindInteractions() {
+    bindPhotos();
     setupSelectionForm();
     $('.map-board').addEventListener('click', handleDaySelection);
     document.addEventListener('change', event => {
       if (event.target.matches('[data-check]')) handleSelfCheck(event);
-      if (event.target.matches('input[type="file"][data-upload-kind]')) handleUpload(event.target);
     });
     $('#practice-note').addEventListener('input', event => {
       const day = String(selectedDay);
@@ -913,44 +1005,29 @@
     });
     $('#replay-stroke').addEventListener('click', animateStroke);
     $('#print-sheet-button').addEventListener('click', () => window.print());
-    $('#remove-day1-photo').addEventListener('click', () => removePhoto('day1'));
-    document.addEventListener('click', event => {
-      const removeButton = event.target.closest('[data-remove-lesson-photo]');
-      if (removeButton) removePhoto('lesson', Number(removeButton.dataset.removeLessonPhoto));
-    });
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) renderDailyPrompt();
     });
   }
 
-  function addLessonRemoveButton() {
-    // This helper is kept separate so a lesson photo can be removed without exposing a global store control.
-    const card = $('#lesson-photo-card');
-    if (!card || card.querySelector('[data-remove-lesson-photo]')) return;
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'text-button remove-photo';
-    button.dataset.removeLessonPhoto = String(selectedDay);
-    button.textContent = 'Remove this day’s photo';
-    card.append(button);
-  }
-
-
   function start() {
     selectedDay = nextPracticeDay().id;
-    renderJourneyMap();
+    if (transfer && (state.setupComplete || state.completedDays.length)) {
+      if (!state.reviews[selectedDay] || window.confirm('Replace the Day ' + selectedDay + ' analysis with your Home scorecard? Your photo will stay.')) {
+        state.reviews[selectedDay] = { ...transfer, fromCard: true, date: todayKey() };
+        saveState();
+      }
+      transfer = null;
+    } else if (transfer) {
+      $('#setup-review').hidden = false;
+      $('#setup-review').textContent = 'Day 1 will use your Home scorecard. Add a new sample above to replace it.';
+    }
     bindInteractions();
     renderProfile();
     renderProgress();
     renderLesson();
     plan.start(state.setupComplete || state.completedDays.length ? 'lesson' : 'welcome-setup');
     renderStorageNote();
-    mediaReady.then(async () => {
-      await refreshDayOnePhoto();
-      const lesson = lessons.find(item => item.id === selectedDay) || lessons[0];
-      const blob = await loadPhoto(photoKey('lesson', lesson.id));
-      if (blob) addLessonRemoveButton();
-    });
   }
 
   start();

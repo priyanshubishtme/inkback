@@ -5,7 +5,7 @@ window.InkbackPlan = (() => {
     lesson: ['.lesson-section'],
     'the-journey': ['.map-section'],
     progress: ['.journey-hero', '.progress-section'],
-    photos: ['.day-one-section', '.photos-practice-section']
+    photos: ['.day-one-section']
   };
   const hands = {
     cursive: ['Cursive', 'Dancing Script'],
@@ -27,8 +27,7 @@ window.InkbackPlan = (() => {
     }
     for (const [key, selectors] of Object.entries(views)) {
       for (const selector of selectors) {
-        const dayOneUsesSnapshot = selector === '.photos-practice-section' && document.body.classList.contains('hide-practice-photo');
-        document.querySelector(selector).hidden = key !== id || dayOneUsesSnapshot;
+        document.querySelector(selector).hidden = key !== id;
       }
     }
     for (const link of document.querySelectorAll('#views a')) {
@@ -85,6 +84,7 @@ window.InkbackPlan = (() => {
   upload.addEventListener('change', async () => {
     const file = upload.files[0];
     if (!file) return;
+    document.querySelector('#clear-sample').hidden = false;
     const feedback = document.querySelector('#sample-feedback');
     const scale = document.querySelector('#practice-scale');
     let image;
@@ -94,7 +94,7 @@ window.InkbackPlan = (() => {
       if (file !== upload.files[0]) return;
       const result = estimate(image);
       if (!result) {
-        feedback.textContent = 'Try a brighter photo with two distinct lines, or choose spacing below.';
+        feedback.textContent = 'Choose spacing below. The reader will check your letters when you start.';
         return;
       }
       scale.value = result;

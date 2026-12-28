@@ -9,8 +9,9 @@
   <link rel="icon" type="image/svg+xml" href="../favicon.svg">
   <link rel="stylesheet" href="../fonts/fonts.css">
   <link rel="stylesheet" href="../styles.css">
-  <link rel="stylesheet" href="./journey.css?v=courses">
+  <link rel="stylesheet" href="./journey.css?v=adaptive">
   <link rel="stylesheet" href="../tools-layout.css" media="screen">
+  <link rel="stylesheet" href="./personal.css">
 </head>
 <body class="journey-page">
   <header class="site-header">
@@ -117,10 +118,11 @@
             </div>
           </fieldset>
           <details class="adapt">
-            <summary>Adapt the workbook to my handwriting</summary>
-            <p>Upload a close crop of two or more handwritten lines on plain paper. We’ll estimate line size and spacing. The image is used only for this suggestion.</p>
+            <summary>Personalise my lessons and workbooks (optional)</summary>
+            <p>Add a clear photo of 1–8 lines of English. Starting the course saves it as Day 1 and checks your letters on this device. The first analysis loads a 19 MB reader.</p>
             <input type="file" id="sample-file" accept="image/png,image/jpeg,image/webp" aria-label="Handwriting sample">
             <p role="status" id="sample-feedback"></p>
+            <button class="text-button" id="clear-sample" type="button" hidden>Clear sample</button>
             <label for="practice-scale">Workbook spacing</label>
             <select id="practice-scale" name="scale">
               <option value="normal">Standard</option>
@@ -128,6 +130,7 @@
               <option value="compact">Compact · more repetitions</option>
             </select>
           </details>
+          <p id="setup-review" hidden></p>
           <button class="button button-yellow" type="submit">Start my course <span aria-hidden="true">↗</span></button>
         </form>
       </div>
@@ -161,6 +164,28 @@
           <p id="streak-note">Begin whenever you’re ready.</p>
         </div>
       </div>
+      <section class="review-history" aria-labelledby="history-title">
+        <div class="record-heading">
+          <div><p class="eyebrow" id="review-summary"></p><h2 id="history-title">Handwriting over time</h2></div>
+          <p id="review-range"></p>
+        </div>
+        <p id="review-empty">Add a page in <a href="#photos">Photos →</a> to set your starting point.</p>
+        <div id="review-data" hidden>
+          <div id="review-metrics"></div>
+          <p id="benchmark-history"></p>
+          <div id="review-days" role="group" aria-label="Inspect each day’s measurements"></div>
+          <div class="review-selection" aria-live="polite">
+            <strong id="review-selected"></strong>
+            <p id="review-detail"></p>
+            <div id="shape-evidence" hidden>
+              <strong>Letter checks passed</strong>
+              <ul id="shape-history"></ul>
+            </div>
+            <button type="button" class="text-button" id="review-open"></button>
+          </div>
+          <small>Blue days have a sample. Scores estimate how the reader sees each page. Different words, lighting and camera angle can change them. A dash means too few letters could be isolated.</small>
+        </div>
+      </section>
       <p class="pace-summary" id="pace-summary" hidden></p>
       <div class="practice-record" aria-labelledby="record-title">
         <div class="record-heading">
@@ -174,53 +199,44 @@
       </div>
     </section>
 
-    <section class="day-one-section wrap" id="photos" aria-labelledby="day-one-title">
+    <section class="day-one-section wrap" id="photos" aria-labelledby="photo-title">
       <div class="section-heading">
-        <div>
-          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> YOUR DAY 1 SNAPSHOT</p>
-          <h2 id="day-one-title">Start with a line <em>of your own.</em></h2>
-        </div>
-        <p class="section-intro">Save your first attempt here. You can compare it with your latest page on Home.</p>
+        <div><p class="eyebrow">Your handwriting journal</p><h2 id="photo-title">Practice <em>photos.</em></h2></div>
+        <label class="photo-picker">Practice day <select id="photo-day"></select></label>
       </div>
       <div class="day-one-grid">
-        <div class="sample-paper paper">
-          <div class="paper-heading">
-            <span>DAY 1 · A SENTENCE TO KEEP</span>
-            <span aria-hidden="true">✳</span>
+        <div>
+          <div class="sample-paper paper">
+            <div class="paper-heading">For a fair comparison</div>
+            <p class="sample-sentence" id="sample-sentence"></p>
+            <p class="sample-caption">Copy just this sentence on Days 1, 10, 20 and 30. On other days, use any practice page. Keep the lighting and camera angle similar.</p>
           </div>
-          <p class="sample-sentence" id="sample-sentence">A small step still moves me forward.</p>
-          <p class="sample-caption">Keep this line for your final lesson. Use the same words on Day 30.</p>
-          <span class="sample-sign" aria-hidden="true">begin anywhere</span>
-        </div>
-        <div class="day-one-upload upload-card">
-          <div class="upload-copy">
-            <span class="upload-icon" aria-hidden="true">↥</span>
-            <div>
-              <h3>Keep a Day 1 photo</h3>
-              <p>Take a picture of your page in good light, then choose it here. It stays on this device.</p>
+          <div class="photo-review" aria-live="polite">
+            <p class="eyebrow" id="analysis-title"></p>
+            <p id="analysis-status"></p>
+            <p id="analysis-result"></p>
+            <details id="reader-note" hidden><summary>What the reader saw</summary><p id="photo-text"></p></details>
+            <button class="text-button" type="button" id="read-saved" hidden>Analyse saved photo</button>
+            <button class="text-button" type="button" id="forget-review" hidden>Clear this day’s analysis</button>
+            <div class="photo-actions">
+              <button class="button button-yellow" type="button" id="apply-day"></button>
+              <a href="#progress">View progress →</a>
             </div>
           </div>
-          <label class="button button-outline upload-button" for="day1-upload">Choose a Day 1 image</label>
-          <input class="visually-hidden" id="day1-upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" data-upload-kind="day1" aria-describedby="day1-upload-status media-note">
-          <p class="upload-status" id="day1-upload-status" role="status" aria-live="polite">No photo yet — that’s perfectly okay.</p>
-          <div class="image-frame day-one-preview" id="day1-preview-frame">
-            <div class="image-empty"><span aria-hidden="true">▧</span><span>Your Day 1 page will appear here</span></div>
-            <img id="day1-preview" alt="Your saved Day 1 handwriting page" hidden>
+        </div>
+        <div class="upload-card">
+          <h3 id="upload-day"></h3>
+          <p>Use 1–8 lines of English in dark ink. The reader runs on this device and loads about 19 MB the first time.</p>
+          <label class="button button-outline upload-button" id="photo-label" for="day1-upload">Choose a page</label>
+          <input class="visually-hidden" id="day1-upload" type="file" accept="image/jpeg,image/png,image/webp,image/gif,image/bmp,image/avif" data-upload-kind="day1" aria-describedby="lesson-photo-status media-note">
+          <p class="upload-status" id="lesson-photo-status" role="status"></p>
+          <div class="image-frame day-one-preview">
+            <div class="image-empty">Your page will appear here</div>
+            <img id="day1-preview" alt="Saved handwriting page" hidden>
           </div>
-          <button class="text-button remove-photo" id="remove-day1-photo" type="button" hidden>Remove Day 1 photo</button>
+          <button class="text-button remove-photo" id="remove-day1-photo" type="button" hidden>Remove photo and analysis</button>
         </div>
       </div>
-    </section>
-
-    <section class="photos-practice-section wrap" aria-labelledby="practice-photo-title">
-      <div class="section-heading">
-        <div>
-          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> PRACTICE PHOTOS</p>
-          <h2 id="practice-photo-title">Keep a page from <em>today.</em></h2>
-        </div>
-        <p class="section-intro">Choose a day in Lessons or Practice to view its saved page. Day 1 uses the snapshot above. Photos stay on this device and can travel with your backup.</p>
-      </div>
-      <div class="lesson-photo-card" id="lesson-photo-card"></div>
     </section>
 
     <section class="map-section wrap" id="the-journey" aria-labelledby="map-title">
@@ -250,11 +266,21 @@
             <section class="copy-task" aria-labelledby="copy-title">
               <h3 class="eyebrow" id="copy-title">Your practice line</h3>
               <p class="copy-example" id="copy-example"></p>
+              <section id="personal-focus" hidden aria-labelledby="personal-title">
+                <p class="eyebrow" id="personal-source"></p>
+                <h3 id="personal-title"></h3>
+                <p id="personal-why"></p>
+                <p id="personal-model"></p>
+                <p id="personal-how"></p>
+                <p id="personal-check"></p>
+              </section>
               <div class="sheet-actions">
                 <button class="button button-primary" id="copy-workbook" type="button">Make a tracing sheet ↗</button>
                 <button class="button button-outline" id="print-sheet-button" type="button">Print lesson</button>
               </div>
               <p role="status" id="copy-status"></p>
+              <p role="status" id="lesson-reading"></p>
+              <a id="photo-link" href="#photos"></a>
             </section>
             <div class="method">
               <h3>Why this works</h3>
@@ -330,9 +356,13 @@
   <p class="visually-hidden" id="media-note">Images are processed in your browser. No image is sent over the network.</p>
   <script src="../script.js"></script>
   <script src="../backup.js"></script>
-  <script src="./plan.js?v=courses"></script>
+  <script src="./plan.js?v=adaptive"></script>
   <script src="./courses.js"></script>
+  <script src="../recognition/page.js"></script>
+  <script src="../recognition/forms.js"></script>
+  <script src="../recognition/coach.js?v=journey"></script>
+  <script src="./personal.js"></script>
   <script src="../tracing.js"></script>
-  <script src="./journey.js?v=courses"></script>
+  <script src="./journey.js?v=adaptive"></script>
 </body>
 </html>

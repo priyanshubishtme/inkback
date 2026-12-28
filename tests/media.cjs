@@ -82,11 +82,12 @@ withSite(async page => {
   await page.fill('#practice-note', words);
   await page.click('#views a[href="#the-journey"]');
   await page.click('.journey-stop[data-day-id="2"]');
-  assert.ok(await page.isHidden('.photos-practice-section'));
+  assert.ok(await page.isHidden('#photos'));
   await page.click('#views a[href="#photos"]');
-  assert.ok(await page.isVisible('.photos-practice-section'));
+  assert.ok(await page.isVisible('#photos'));
   await page.setInputFiles('[data-upload-kind=lesson]', photo);
-  await page.waitForSelector('[data-remove-lesson-photo]');
+  await page.waitForSelector('#remove-day1-photo:enabled', { timeout: 30000 });
+  assert.ok((await page.textContent('#analysis-result')).includes('Reading'));
   await page.goto('backup/');
   const backup = await download(page, '#export');
   assert.equal(JSON.parse(backup).media.length, 1);
@@ -95,7 +96,7 @@ withSite(async page => {
   await page.click('#views a[href="#the-journey"]');
   await page.click('.journey-stop[data-day-id="2"]');
   await page.click('#views a[href="#photos"]');
-  await page.click('[data-remove-lesson-photo]');
+  await page.click('#remove-day1-photo');
   await page.waitForFunction(() => document.querySelector('#lesson-photo-status').textContent.includes('removed'));
   page.once('dialog', dialog => dialog.accept());
   await page.goto('backup/');
@@ -111,9 +112,11 @@ withSite(async page => {
   await page.click('#views a[href="#the-journey"]');
   await page.click('.journey-stop[data-day-id="2"]');
   await page.click('#views a[href="#photos"]');
-  await page.waitForSelector('[data-remove-lesson-photo]');
+  await page.waitForSelector('#remove-day1-photo:enabled', { timeout: 30000 });
+  assert.ok((await page.textContent('#analysis-result')).includes('Reading'));
+  await page.selectOption('#photo-day', '1');
   await page.setInputFiles('#day1-upload', photo);
-  await page.waitForSelector('#remove-day1-photo');
+  await page.waitForSelector('#remove-day1-photo:enabled', { timeout: 30000 });
   await page.goto('index.html');
   await page.waitForSelector('#home-comparison');
   assert.equal(await page.locator('#home-comparison img').count(), 2);

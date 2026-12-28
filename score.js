@@ -227,6 +227,14 @@
       $('rewrite-status').textContent = 'Copy the practice line into Workbooks. Browser storage is unavailable.';
     }
   });
+  $('to-journey').addEventListener('click', () => {
+    try {
+      sessionStorage.setItem('inkback:review', JSON.stringify(InkbackCoach.summary(page, reference.value)));
+      location.assign('journey/?review=1');
+    } catch {
+      $('rewrite-status').textContent = 'Browser storage is unavailable. Use Photos in Journey to analyse this page.';
+    }
+  });
   $('compare-again').addEventListener('click', () => {
     retrying = true;
     input.click();

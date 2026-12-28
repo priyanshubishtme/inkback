@@ -65,12 +65,14 @@ withSite(async page => {
   assert.equal(await page.inputValue('#practice-scale'), 'roomy');
   await page.selectOption('#practice-scale', 'normal');
   await chooseGoal(page, 'semi');
+  await page.waitForSelector('#personal-focus', { timeout: 30000 });
   assert.equal(await page.getAttribute('#setup-tab', 'aria-disabled'), 'true');
   await page.locator('#setup-tab').evaluate(tab => tab.click());
   assert.ok(await page.isHidden('#setup-form'));
   await page.click('#views a[href="#photos"]');
   assert.ok(await page.isVisible('#day1-upload'));
-  assert.ok(await page.isHidden('.photos-practice-section'));
+  assert.equal(await page.locator('#photos input[type=file]').count(), 1);
+  assert.equal(await page.inputValue('#photo-day'), '1');
   await page.click('#views a[href="#lesson"]');
   await page.reload();
   assert.equal(await page.getAttribute('#copy-example', 'data-font'), 'Caveat');
@@ -82,19 +84,24 @@ withSite(async page => {
   }
   assert.equal(examples.size, 29, 'Day 30 repeats the Day 1 benchmark');
   const model = await page.textContent('#copy-example');
+  const drill = await page.innerText('#personal-model');
+  assert.ok(drill);
   await page.click('#copy-workbook');
   await page.waitForURL('**/workbooks/#workbook-maker');
-  assert.equal(await page.inputValue('#practice-text'), model);
+  assert.equal(await page.inputValue('#practice-text'), model + '\n' + drill);
   assert.equal(await page.inputValue('#handwriting-font'), 'Caveat');
   assert.equal(await page.inputValue('#repeat-count'), '4');
-  assert.equal(await page.locator('.practice-line').count(), 4);
+  const rows = await page.locator('.practice-line').count();
+  assert.ok(rows >= 8);
   assert.equal(await page.locator('.trace-target').first().textContent(), model);
-  assert.equal(await page.locator('.practice-line:has(.trace-target)').count(), 4);
+  assert.equal(await page.locator('.practice-line:has(.trace-target)').count(), await page.inputValue('#guide-rows') === 'first' ? rows / 4 : rows);
   await page.reload();
   assert.equal(await page.inputValue('#practice-text'), 'Keep my workbook');
 
   await page.goto('journey/');
   await chooseGoal(page, 'cursive');
+  assert.ok(await page.isHidden('#personal-focus'));
+  assert.equal(await page.textContent('#review-range'), '');
   assert.equal(await page.getAttribute('#copy-example', 'data-font'), 'Dancing Script');
   examples.clear();
   for (let day = 1; day <= 30; day++) {

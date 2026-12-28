@@ -43,7 +43,17 @@ The automatic reading estimate combines mean character confidence and agreement 
 
 Shape checks use approximate character locations and visible ink boundaries. The reader can check enclosed space, detached dots, relative height and descenders on separated letters. It skips shapes with unclear boundaries, including many cursive joins. The score weights reading, shape checks and alignment 5:4:1, omitting shapes and rescaling the other weights when fewer than three checks are possible. A still photo cannot show pen pressure, speed or stroke order.
 
-The scorecard photo is processed in memory and excluded from Journey and backups. Shuffle the reaction without changing the score. Save the card as a PNG or use the share button on devices that support file sharing.
+The scorecard photo stays in memory. **Use in Journey** sends only the measurements and drill recommendations to the next unfinished day. Shuffle the reaction without changing the score. Save the card as a PNG or use the share button on devices that support file sharing.
+
+## Personalised Journey
+
+Add a sample in setup to save a Day 1 photo, or choose a day in **Photos**. Existing photos have an **Analyse saved photo** option. The latest analysis up to each lesson supplies its warm-up, a technique to practise and a self-check. Recurring skills from the three previous samples get priority. Practice moves between a model, sentence work and writing from memory. Days 1 and 30 keep the comparison passage first.
+
+**Make my workbook** includes the drill and the lesson text with your chosen style and spacing. Independent rounds leave the repeated lines blank after the first model. **Print lesson** includes the drill on the one-page practice sheet.
+
+**Progress** compares your earliest and latest analysed days. Select any day for the individual readings and counts of comparable letter checks. Photos of just the course sentence on Days 1, 10, 20 and 30 make comparisons easier. A separate sentence match appears at 70% similarity or above. The main reading measure always uses the automatic estimate. A missing sample never counts as zero.
+
+Journey backups include the measurements and drills. Photos have a separate backup option. Transcripts are held in memory. Choosing a new path clears analyses and practice records but retains photos for optional reanalysis.
 
 ## Practise a line
 
@@ -140,6 +150,7 @@ npx playwright install chromium
 node tests/navigation.cjs
 node tests/practice.cjs
 node tests/journey.cjs
+node tests/adaptive.cjs
 node tests/media.cjs
 node tests/backup.cjs
 node tests/tools.cjs
