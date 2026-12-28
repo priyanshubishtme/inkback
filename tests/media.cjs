@@ -56,7 +56,7 @@ withSite(async page => {
   assert.equal(await page.inputValue('#extracted-text'), longScan);
   await page.fill('#extracted-text', 'Sunday');
   await page.click('#scan-to-workbook');
-  await page.waitForURL('**/workbooks/#workbook-maker');
+  await page.waitForURL('**/workbooks/editor.html');
   assert.equal(await page.inputValue('#practice-text'), 'Sunday');
   await page.goto('scan/');
   const words = 'Practice every day';

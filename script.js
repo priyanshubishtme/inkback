@@ -58,7 +58,7 @@
   const destinations = {
     workbook: {
       key: 'inkback-workbook-draft',
-      path: 'workbooks/#workbook-maker',
+      path: 'workbooks/editor.html',
       limit: 700
     },
     letter: {

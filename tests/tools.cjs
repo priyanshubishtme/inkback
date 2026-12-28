@@ -28,7 +28,7 @@ withSite(async page => {
   const chooser = page.waitForEvent('filechooser');
   await page.click('#camera-button');
   assert.equal(await (await chooser).element().getAttribute('capture'), 'environment');
-  for (const path of ['index.html', 'workbooks/', 'journey/', 'write/', 'scan/', 'backup/']) {
+  for (const path of ['index.html', 'workbooks/', 'workbooks/editor.html', 'journey/', 'write/', 'scan/', 'backup/']) {
     await page.goto(path);
     for (const width of [320, 390, 768, 850, 1280]) {
       await page.setViewportSize({ width, height: 820 });

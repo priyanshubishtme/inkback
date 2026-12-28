@@ -35,7 +35,7 @@ async function checkLesson(page, day, lang) {
 }
 
 withSite(async page => {
-  await page.goto('workbooks/');
+  await page.goto('workbooks/editor.html');
   assert.equal(await page.locator('.nav-cta').count(), 1);
   await page.fill('#practice-text', 'Keep my workbook');
   await page.goto('journey/');
@@ -87,7 +87,7 @@ withSite(async page => {
   const drill = await page.innerText('#personal-model');
   assert.ok(drill);
   await page.click('#copy-workbook');
-  await page.waitForURL('**/workbooks/#workbook-maker');
+  await page.waitForURL('**/workbooks/editor.html');
   assert.equal(await page.inputValue('#practice-text'), model + '\n' + drill);
   assert.equal(await page.inputValue('#handwriting-font'), 'Caveat');
   assert.equal(await page.inputValue('#repeat-count'), '4');

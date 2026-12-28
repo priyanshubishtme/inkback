@@ -328,7 +328,10 @@ function renderPages() {
   renderFrame = requestAnimationFrame(() => {
     paperStack.replaceChildren();
     const prototype = makePaperSheet(0);
+    // Always measure a visible A4 sheet, including when previewing later pages.
+    prototype.sheet.classList.add('is-active');
     prototype.sheet.dataset.pageIndex = '0';
+    paperStack.style.setProperty('--preview-scale', Math.min(1, paperStack.clientWidth / (210 * 96 / 25.4)));
     paperStack.append(prototype.sheet);
     const size = Number($('#size-input').value);
     const lineHeight = size * Number($('#line-spacing-input').value);
@@ -582,7 +585,7 @@ function makePageCanvas(pageIndex) {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('This browser could not create an image. Try Print / Save as PDF instead.');
   const sheet = $('.paper-sheet.is-active');
-  const scale = canvas.width / (sheet?.getBoundingClientRect().width || 620);
+  const scale = canvas.width / (sheet?.offsetWidth || 794);
   drawPaperPattern(context, canvas.width, canvas.height, scale);
 
   const margin = Number($('#margin-input').value) * scale;
@@ -661,11 +664,14 @@ downloadButton.addEventListener('click', async () => {
     updateOutputs();
   }
 });
-$('#print-button').addEventListener('click', () => {
+$('#print-button').addEventListener('click', async () => {
   if (!currentHasContent()) {
     setStatus('Write a few words or add a photo before printing.', true);
     return;
   }
+  await waitForHandwritingFont();
+  renderPages();
+  await new Promise(resolve => requestAnimationFrame(resolve));
   setStatus(`Opening print preview for ${state.pages.length} ${state.pages.length === 1 ? 'page' : 'pages'}. Choose Save as PDF in your print dialog.`);
   window.print();
 });

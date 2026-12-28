@@ -3,7 +3,7 @@ const { withSite } = require('./site.cjs');
 
 async function checkPrint(page, count) {
   await page.evaluate(() => document.fonts.ready);
-  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: true });
+  const pdf = await page.pdf({ preferCSSPageSize: true, printBackground: false });
   const sheets = pdf.toString('latin1').match(/\/Type \/Page\b/g);
   assert.equal(sheets?.length, count, page.url() + ' expected ' + count + ' pages');
 }
@@ -45,11 +45,12 @@ withSite(async page => {
   await page.selectOption('#home-demo-style', 'Patrick Hand');
   assert.equal(await page.textContent('#home-demo-output'), 'Hello');
   await page.click('#make-sheet');
-  await page.waitForURL('**/workbooks/#workbook-maker');
+  await page.waitForURL('**/workbooks/editor.html');
   assert.equal(await page.inputValue('#practice-text'), 'Hello');
   assert.equal(await page.inputValue('#handwriting-font'), 'Patrick Hand');
   await checkPrint(page, 1);
 
+  await page.click('.sheet-nav a:first-child');
   await page.fill('#workbook-search', 'Cursive joins');
   const cards = page.locator('.workbook-card');
   assert.equal(await cards.count(), 1);
@@ -58,19 +59,21 @@ withSite(async page => {
   await page.fill('#practice-text', 'My own words');
   await page.reload();
   assert.equal(await page.inputValue('#practice-text'), 'My own words');
-  await page.fill('#workbook-search', '');
+  await page.goto('workbooks/');
+  assert.equal(await page.locator('#workbook-maker').count(), 0);
   const count = Number(await page.textContent('#workbook-total'));
   assert.ok(count >= 46);
+  const links = await cards.locator('.card-load').evaluateAll(items => items.map(a => a.href));
   for (let i = 0; i < count; i++) {
-    const card = cards.nth(i);
-    await card.locator('.card-load').evaluate(button => button.click());
+    await page.goto(links[i]);
+    await page.waitForSelector('.workbook-page');
     await page.evaluate(() => document.fonts.ready);
     const sheets = await page.locator('.workbook-page').count();
     assert.ok(sheets > 0);
     assert.ok(await page.locator('.activity-block').count());
     await checkRows(page, i);
     if (process.env.ALL_PRINTS || i % 10 === 0) {
-      console.log('Printing', i, await card.locator('h3').innerText());
+      console.log('Printing', i, await page.innerText('#sheet-title'));
       await checkPrint(page, sheets);
     }
   }

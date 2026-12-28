@@ -232,3 +232,16 @@ input[type="range"] { width: 100%; height: 23px; margin: 2px 0 0; accent-color: 
   .action-stack .button span { display: none; }
   .editor-tabs button { font-size: 13px; }
 }
+
+@media screen {
+  .paper-stack { height:calc(296mm * var(--preview-scale, 1)); overflow:clip; }
+  .paper-stack .paper-sheet {
+    width:210mm; height:296mm; max-width:none; transform-origin:top left;
+    transform:scale(var(--preview-scale, 1)); border:0; filter:none;
+  }
+}
+@media print {
+  .paper-stack .paper-sheet { break-inside:avoid; }
+  .paper-photo { margin:0 0 10px; }
+}
+.paper-photo { margin:0 0 10px; }

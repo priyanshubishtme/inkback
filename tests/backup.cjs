@@ -52,7 +52,7 @@ withSite(async page => {
   assert.equal(await get(journey), sample[0][1]);
   assert.equal(await get('unrelated'), null);
   assert.equal(await get(workbook), sample[1][1]);
-  await page.goto('workbooks/#workbook-maker');
+  await page.goto('workbooks/editor.html');
   assert.equal(await page.inputValue('#practice-text'), 'Warm up');
   console.log('Scoped export, paste, restore and cancellation passed.');
 });
