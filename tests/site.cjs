@@ -6,6 +6,9 @@ const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
 const types = {
   '.css': 'text/css',
+  '.mjs': 'text/javascript',
+  '.onnx': 'application/octet-stream',
+  '.wasm': 'application/wasm',
   '.js': 'text/javascript',
   '.html': 'text/html; charset=utf-8',
   '.woff2': 'font/woff2',
