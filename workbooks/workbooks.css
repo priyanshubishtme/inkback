@@ -345,3 +345,9 @@ body { font-size: 17px; }
     .editor #print-workbook { flex-basis:100%; }
   }
 }
+
+#sheet-file::file-selector-button {
+  color:var(--wb-navy); background:#edf1fb; font:inherit; font-weight:700;
+  padding:10px 14px; margin-right:10px; border:1px solid #c0cce4; border-radius:9px; cursor:pointer;
+}
+#sheet-file { margin-top:6px; }

@@ -38,7 +38,7 @@
   const footer = document.querySelector('.site-end');
   const pageKey = navLinks.querySelector('[aria-current]')?.dataset.page;
   const notes = {
-    scan: 'English OCR runs locally. The first scan downloads the reader and language files from jsDelivr.',
+    scan: 'Handwriting analysis loads a 19 MB reader. Printed text uses OCR files from jsDelivr. Both run on this device.',
     journey: 'Progress and compressed practice photos stay in this browser.',
     write: 'Download your letter before leaving this page.',
     backup: 'Only a previously exported backup can recover cleared site data.'
@@ -97,8 +97,10 @@
   const journey = new URL('journey/', document.currentScript.src);
   function updateJourneyLinks() {
     let completed = new Set();
+    let started = false;
     try {
       const record = JSON.parse(localStorage.getItem('inkback.journey.v1'));
+      started = record?.setupComplete === true;
       for (const entry of record?.completedDays || []) {
         const day = Number(entry?.day ?? entry);
         if (Number.isInteger(day) && day >= 1 && day <= 30) completed.add(day);
@@ -107,9 +109,9 @@
       // The journey is still usable with storage disabled.
     }
     const finished = completed.size === 30;
-    const label = finished ? 'Review journey' : completed.size ? 'Continue journey' : 'Start your journey';
+    const label = finished ? 'Review journey' : started || completed.size ? 'Continue journey' : 'Start your journey';
     for (const link of $$('.nav-cta, [data-journey]')) {
-      link.href = new URL(finished ? '#the-journey' : completed.size ? '#lesson' : '', journey);
+      link.href = new URL(finished ? '#the-journey' : started || completed.size ? '#lesson' : '', journey);
       link.querySelector('[data-label]').textContent = label;
     }
   }

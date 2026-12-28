@@ -10,10 +10,15 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="../fonts/fonts.css">
   <link rel="stylesheet" href="../styles.css">
-  <link rel="stylesheet" href="scan.css">
-  <script defer src="../script.js"></script>
+  <link rel="stylesheet" href="scan.css?v=review">
+  <script defer src="../script.js?v=editor"></script>
   <script defer src="../backup.js"></script>
-  <script defer src="scan.js"></script>
+  <link rel="stylesheet" href="../recognition/highlights.css">
+  <script defer src="../recognition/page.js?v=joins"></script>
+  <script defer src="../recognition/forms.js?v=joins"></script>
+  <script defer src="../recognition/coach.js?v=joins"></script>
+  <script defer src="../recognition/highlights.js"></script>
+  <script defer src="scan.js?v=review"></script>
   <link rel="stylesheet" href="../tools-layout.css" media="screen">
 </head>
 <body>
@@ -42,8 +47,8 @@
     <section class="scan-intro wrap" aria-labelledby="page-title">
       <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> Image cleanup &amp; OCR</p>
       <h1 id="page-title">Scan a <em>page</em></h1>
-      <p class="intro-copy">Rotate, crop and clean up a photo, then extract English text.</p>
-      <p class="handwriting-note"><span aria-hidden="true">✳</span> Check the extracted text carefully, especially for handwriting.</p>
+      <p class="intro-copy">Photograph your handwriting to check letter shapes, or turn a printed page into editable text.</p>
+      <p class="handwriting-note"><span aria-hidden="true">✳</span> For handwriting, crop to 1–8 lines of English with a little space around the edges.</p>
     </section>
 
     <section class="scanner wrap" aria-label="Photo scanner">
@@ -123,11 +128,33 @@
           </div>
 
 
-          <button class="button button-yellow scan-button" id="scan-button" type="button" disabled><span>Read this page</span><span aria-hidden="true">↗</span></button>
+          <button class="button button-yellow scan-button" id="analyse-scan" type="button" disabled>Analyse handwriting <span aria-hidden="true">↓</span></button>
+          <button class="button button-outline scan-button" id="scan-button" type="button" disabled><span>Read printed text</span><span aria-hidden="true">↗</span></button>
           <div class="scan-status" id="scan-status" role="status" aria-live="polite">Add a photo to begin.</div>
           <progress id="ocr-progress" max="1" value="0" aria-label="Text recognition progress" hidden></progress>
         </section>
       </div>
+
+      <section id="scan-review" class="results-panel" hidden aria-labelledby="scan-review-title">
+        <p class="eyebrow">Handwriting review</p>
+        <h2 id="scan-review-title">Your letter check</h2>
+        <p id="scan-measures"></p>
+        <div class="scan-review-grid">
+          <div>
+            <div class="ink-photo"><img id="scan-photo" alt="Adjusted handwriting"></div>
+            <div id="scan-marks"></div>
+          </div>
+          <div class="scan-drill">
+            <canvas id="scan-zoom" width="710" height="200" role="img" hidden></canvas>
+            <strong id="scan-observation" aria-live="polite"></strong>
+            <p id="scan-model"></p>
+            <p id="scan-how"></p>
+            <button class="button button-primary" type="button" id="review-journey">Use in Journey →</button>
+            <small>Only the scores and recommended drills go to Journey.</small>
+            <p id="review-error" role="status"></p>
+          </div>
+        </div>
+      </section>
 
       <section class="results-panel" aria-labelledby="results-heading">
         <div class="results-heading-row">

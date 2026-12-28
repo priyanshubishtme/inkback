@@ -150,3 +150,13 @@ input[type="range"] { display: block; width: 100%; min-height: 24px; height: 24p
   .scan-page .image-toolbar { flex-wrap: wrap; }
   .scan-page .upload-actions { gap: 8px; }
 }
+
+#scan-review { scroll-margin-top:100px; }
+#scan-review h2 { margin:6px 0; font-size:clamp(28px,3vw,42px); }
+#scan-measures { margin:10px 0 20px; color:var(--accent-dark); font-weight:700; }
+.scan-review-grid { display:grid; grid-template-columns:minmax(0,1.35fr) minmax(0,1fr); gap:24px; }
+.scan-drill { padding:18px; background:var(--bg); border-radius:12px; overflow-wrap:anywhere; }
+.scan-drill canvas { display:block; width:100%; margin-bottom:12px; }
+#scan-model { font:30px/1.4 var(--hand); color:var(--accent-dark); white-space:pre-wrap; margin:10px 0; }
+.scan-drill small { display:block; margin-top:10px; }
+@media(max-width:740px) { .scan-review-grid { grid-template-columns:minmax(0,1fr); gap:6px; } }

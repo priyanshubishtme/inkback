@@ -9,7 +9,7 @@
   <link rel="icon" type="image/svg+xml" href="favicon.svg">
   <link rel="stylesheet" href="fonts/fonts.css">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="landing.css?v=ink2">
+  <link rel="stylesheet" href="landing.css?v=guide">
   <link rel="stylesheet" href="ink.css">
   <link rel="stylesheet" href="score.css?v=letters">
   <link rel="stylesheet" href="recognition/highlights.css">
@@ -18,7 +18,7 @@
   <script defer src="recognition/forms.js?v=joins"></script>
   <script defer src="recognition/coach.js?v=joins"></script>
   <script defer src="score.js?v=joins"></script>
-  <script defer src="script.js"></script>
+  <script defer src="script.js?v=editor"></script>
   <script defer src="backup.js"></script>
   <script defer src="home.js?v=ink2"></script>
   <script defer src="ink.js"></script>
@@ -54,7 +54,7 @@
             <path d="M6 18Q180 -8 474 13Q239 6 56 24" fill="none" stroke="#ffc535" stroke-width="7" stroke-linecap="round"/>
           </svg>
         </em></h1>
-        <p class="hero-lede">Write more neatly or pick up the pace with a 30-day course, printable workbooks and a little practice on paper.</p>
+        <p class="hero-lede">Write a few lines on paper. Inkback checks your letters and builds a 30-day plan for neater or faster handwriting.</p>
         <div class="hero-actions">
           <a class="button button-primary" data-journey href="journey/">
             <span data-label>Start your journey</span>
@@ -67,7 +67,8 @@
             Browse workbooks
           </a>
         </div>
-        <a href="#handwriting-score" class="score-jump">✳ Get your handwriting score ↓</a>
+        <a href="#handwriting-score" class="score-jump">✳ Check my handwriting ↓</a>
+        <a class="score-jump scan-shortcut" href="scan/">Scan a page ↗</a>
       </div>
       <div class="desk" aria-hidden="true">
         <div class="folder"></div>
@@ -89,6 +90,18 @@
     </section>
     <section class="toolbox" id="tools" aria-labelledby="tool-title">
       <div class="wrap">
+        <section class="start-guide" aria-labelledby="guide-title">
+          <div>
+            <p class="eyebrow">Your first practice</p>
+            <h2 id="guide-title">From a photo to <em>your plan.</em></h2>
+            <div class="guide-paper" aria-hidden="true">A little green <span>boa<span class="guide-letter">t</span></span> came home.</div>
+          </div>
+          <ol>
+            <li><a href="scan/">Scan your writing ↗</a><p>Use your camera or choose a photo of 1–8 English lines. Crop the page and select <b>Analyse handwriting</b>.</p></li>
+            <li><a href="#handwriting-score">Check a letter ↓</a><p>Tap a highlight for a closer look and a correction. On the scorecard below, you can also type what you wrote to compare the words.</p></li>
+            <li><a href="journey/">Practise with Journey ↗</a><p>Choose <b>Use in Journey</b> on your result. Open Practice to print your workbook, then add a new page in Photos to update your plan.</p></li>
+          </ol>
+        </section>
         <h2 id="tool-title">Your practice tools</h2>
         <div class="tool-grid">
           <a href="journey/">
@@ -97,14 +110,14 @@
               <path d="M4 13h24M10 3v6M22 3v6M11 20l4 4 7-8"/>
             </svg>
             <h3>30-day journey</h3>
-            <p>Choose neatness or speed and follow six chapters of guided practice.</p>
+            <p>See your next three lessons, practise a weak letter and track changes over 30 days.</p>
           </a>
           <a href="workbooks/">
             <svg viewBox="0 0 32 32" aria-hidden="true">
               <path d="M6 24V7q0-4 4-4h16v21H10a3 3 0 0 0 0 6h16M23 24v6M11 3v21M6 24v3M15 9h7"/>
             </svg>
             <h3>Workbooks</h3>
-            <p>Print a practice sheet for letters, cursive or your own words.</p>
+            <p>Choose a design, adjust tracing and spacing, then preview or print your A4 sheets.</p>
           </a>
           <a href="write/">
             <svg viewBox="0 0 32 32" aria-hidden="true">
@@ -118,7 +131,7 @@
               <path d="M4 10V4h6m12 0h6v6m0 12v6h-6M10 28H4v-6M2 16h28M10 12V8h12v4M10 20v4h12v-4"/>
             </svg>
             <h3>Scan a page</h3>
-            <p>Clean up a photo and turn the words into editable text.</p>
+            <p>Check handwritten letters, extract text or save a cleaned photo.</p>
           </a>
         </div>
       </div>
@@ -128,7 +141,7 @@
         <div class="score-copy">
           <p class="eyebrow"><span class="eyebrow-dot"></span> Handwriting scorecard</p>
           <h2 id="score-title">What’s your <em>ink style?</em></h2>
-          <p>See what a reader picks up from your handwriting. Check tricky letters up close and try a drill for the ones that need work.</p>
+          <p>Upload a page to see your reading, letter shape and alignment scores. Tap a marked letter for a drill, then check your rewrite.</p>
           <div class="score-example">
             <span class="eyebrow">Try this line or write your own</span>
             <p id="suggested-line">A little green boat came home.</p>

@@ -47,6 +47,10 @@ The photo viewer outlines flagged areas and magnifies the selected letter. Solid
 
 The scorecard photo stays in memory. **Use in Journey** sends only the measurements and drill recommendations to the next unfinished day. Shuffle the reaction without changing the score. Save the card as a PNG or use the share button on devices that support file sharing.
 
+## From Scan to practice
+
+In Scan, use the camera or upload a photo. Choose **Analyse handwriting** for a cropped sample of 1–8 English lines. Inspect a highlighted letter and choose **Use in Journey** to send its drill and measurements to the next lesson. Choose **Read printed text** for printed pages. Either result can be edited and sent to Workbooks or Write.
+
 ## Personalised Journey
 
 Add a sample in setup to save a Day 1 photo, or choose a day in **Photos**. Existing photos have an **Analyse saved photo** option. The latest analysis up to each lesson supplies its warm-up, a technique to practise and a self-check. Recurring skills from the three previous samples get priority. Practice moves between a model, sentence work and writing from memory. Days 1 and 30 keep the comparison passage first.
@@ -63,7 +67,9 @@ Pick a goal in Journey. Copy the model on paper, read the day’s cue and rewrit
 
 The neatness course works on size, shape, spacing and line placement. See [Oxford Health’s handwriting guide](https://oxfordhealth.nhs.uk/wp-content/uploads/sites/22/2021/08/Handwriting-the-7-Ss.pdf). The speed course uses short transcription rounds and self-review, drawing on [research on handwriting fluency in school-age learners](https://pmc.ncbi.nlm.nih.gov/articles/PMC9204270/). Record the number of complete, readable words you wrote in one minute. Days 1 and 30 use the same text for comparison. Counts are self-reported and travel in the Journey backup. Video links open YouTube only when selected.
 
-Workbooks previews incoming text from Journey, Home and Scan without replacing your saved sheet. Editing the preview saves it in place of the previous workbook. Reload before editing to return to the saved sheet.
+Each design or collection opens in [the A4 editor](workbooks/editor.html). Select **Preview** to jump to the sheets, then **Print / PDF**. Use A4 portrait and 100% scale. The preview and print layout share the same page breaks. Dotted letters and lines print with background graphics disabled.
+
+The workbook editor previews incoming text from Journey, Home and Scan without replacing your saved sheet. Editing the preview saves it in place of the previous workbook. Reload before editing to return to the saved sheet.
 
 ### Customize a tracing sheet
 
@@ -153,6 +159,8 @@ node tests/navigation.cjs
 node tests/practice.cjs
 node tests/journey.cjs
 node tests/adaptive.cjs
+node tests/highlights.cjs
+node tests/scan-plan.cjs
 node tests/media.cjs
 node tests/backup.cjs
 node tests/tools.cjs

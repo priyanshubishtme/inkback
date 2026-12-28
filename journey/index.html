@@ -11,7 +11,7 @@
   <link rel="stylesheet" href="../styles.css">
   <link rel="stylesheet" href="./journey.css?v=adaptive">
   <link rel="stylesheet" href="../tools-layout.css" media="screen">
-  <link rel="stylesheet" href="./personal.css">
+  <link rel="stylesheet" href="./personal.css?v=path">
   <link rel="stylesheet" href="../recognition/highlights.css">
 </head>
 <body class="journey-page">
@@ -119,7 +119,7 @@
             </div>
           </fieldset>
           <details class="adapt">
-            <summary>Personalise my lessons and workbooks (optional)</summary>
+            <summary>Add handwriting for a personalised plan (optional)</summary>
             <p>Add a clear photo of 1–8 lines of English. Starting the course saves it as Day 1 and checks your letters on this device. The first analysis loads a 19 MB reader.</p>
             <input type="file" id="sample-file" accept="image/png,image/jpeg,image/webp" aria-label="Handwriting sample">
             <p role="status" id="sample-feedback"></p>
@@ -259,6 +259,11 @@
         </div>
         <button class="button button-yellow" id="resume" type="button"></button>
       </div>
+      <section class="plan-window" aria-labelledby="plan-title">
+        <h3 id="plan-title">Your next sessions</h3>
+        <p id="plan-source"></p>
+        <div id="plan-upcoming"></div>
+      </section>
       <div class="map-board" role="group" aria-label="Thirty handwriting practice sessions grouped by skill">
         <div class="journey-phases" id="journey-days"></div>
       </div>
@@ -271,6 +276,12 @@
           <a class="eyebrow" href="#the-journey" id="lesson-course"></a>
           <span class="lesson-step" id="lesson-step"></span>
         </div>
+        <nav class="day-nav" aria-label="Practice days">
+          <button id="day-back" aria-label="Previous practice day">←</button>
+          <label>Practice day <select id="day-select"></select></label>
+          <button id="day-forward" aria-label="Next practice day">→</button>
+          <a href="#progress" id="day-completion"></a>
+        </nav>
         <div class="lesson-layout">
           <div class="lesson-copy">
             <h2 id="lesson-title" tabindex="-1"></h2>
@@ -292,7 +303,7 @@
               </div>
               <p role="status" id="copy-status"></p>
               <p role="status" id="lesson-reading"></p>
-              <a id="photo-link" href="#photos"></a>
+              <div class="practice-links"><a href="#photos" id="photo-link"></a><a href="#self-check">Self-check ↓</a></div>
             </section>
             <div class="method">
               <h3>Why this works</h3>
@@ -327,7 +338,7 @@
             </div>
           </section>
           <aside class="practice-side" aria-label="Practice and self-check">
-            <div class="self-check-card">
+            <div class="self-check-card" id="self-check">
               <h3>Compare &amp; rewrite</h3>
               <p id="copy-cue"></p>
               <label class="check-row"><input type="checkbox" data-check="evenSize"><span class="fake-check" aria-hidden="true"></span><span>My letters feel an even size</span></label>
@@ -366,16 +377,16 @@
   <footer class="site-end"></footer>
 
   <p class="visually-hidden" id="media-note">Images are processed in your browser. No image is sent over the network.</p>
-  <script src="../script.js"></script>
+  <script src="../script.js?v=editor"></script>
   <script src="../backup.js"></script>
-  <script src="./plan.js?v=adaptive"></script>
+  <script src="./plan.js?v=path"></script>
   <script src="./courses.js"></script>
   <script src="../recognition/page.js?v=joins"></script>
   <script src="../recognition/forms.js?v=joins"></script>
   <script src="../recognition/coach.js?v=joins"></script>
   <script src="../recognition/highlights.js"></script>
-  <script src="./personal.js?v=joins"></script>
+  <script src="./personal.js?v=path"></script>
   <script src="../tracing.js"></script>
-  <script src="./journey.js?v=joins"></script>
+  <script src="./journey.js?v=path"></script>
 </body>
 </html>

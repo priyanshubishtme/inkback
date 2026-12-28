@@ -280,10 +280,34 @@
     plan.lockSetup(state.setupComplete);
   }
 
+  function renderUpcoming(next) {
+    const remaining = lessons.filter(lesson => !completedDay(lesson.id)).slice(0, 3);
+    const focus = personal.focus(state, next.id);
+    $('.plan-window').hidden = !remaining.length;
+    $('#plan-source').textContent = focus
+      ? 'Based on Day ' + focus.source + ' · ' + plan.hands[state.hand][0] + ' · ' + state.minutes +
+        ' minutes per session. A new page in Photos updates these drills.'
+      : 'Follow your course or add a handwriting sample in Photos to tailor your drills.';
+    $('#plan-upcoming').replaceChildren(...remaining.map(lesson => {
+      const item = personal.focus(state, lesson.id);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.innerHTML = '<small></small><strong></strong><span></span>';
+      card.children[0].textContent = 'Day ' + lesson.id + ' · ' +
+        (item ? ['Trace', 'Apply', 'Recall'][item.stage] : lesson.themeName);
+      card.children[1].textContent = item?.title || lesson.title;
+      card.children[2].textContent = item ? item.model : lesson.en;
+      card.children[2].style.fontFamily = plan.hands[state.hand][1];
+      card.addEventListener('click', () => selectLesson(lesson.id));
+      return card;
+    }));
+  }
+
   function renderJourneyMap() {
     const container = $('#journey-days');
     const next = nextPracticeDay();
     const complete = state.completedDays.length === totalDays;
+    renderUpcoming(next);
     $('#chapter-label').textContent = course.name + ' · ' + state.completedDays.length + ' / 30 complete';
     $('#resume').textContent = complete ? 'Revisit Day 30 →' : 'Start Day ' + next.id + ' →';
     if (!container.children.length) {
@@ -381,6 +405,7 @@
     const next = nextPracticeDay();
     const complete = count >= totalDays;
     $('#progress-count').textContent = String(count);
+    $('#day-completion').textContent = count + ' / 30 complete ↗';
     $('#progress-bar').setAttribute('aria-valuenow', String(count));
     $('#progress-fill').style.width = `${(count / totalDays) * 100}%`;
     $('#next-day-label').textContent = complete ? 'ALL 30 DAYS COMPLETE' : `UP NEXT · DAY ${String(next.id).padStart(2, '0')}`;
@@ -577,6 +602,9 @@
   }
 
   function renderLesson() {
+    $('#day-select').value = String(selectedDay);
+    $('#day-back').disabled = selectedDay === 1;
+    $('#day-forward').disabled = selectedDay === totalDays;
     renderCopyTask(selectedDay);
     renderContinue();
     $('#practice-feedback').textContent = '';
@@ -802,7 +830,7 @@
     const busy = jobs.has(day);
     $('#analysis-title').textContent = 'Day ' + day + ' · Handwriting check';
     $('#analysis-status').textContent = messages.get(day) || (record
-      ? (record.fromCard ? 'From your Home scorecard' : 'From this day’s photo') + ' · ' + record.steps.map(personal.describe).join(' / ')
+      ? (record.fromCard ? (record.source === 'scan' ? 'From Scan' : 'From your Home scorecard') : 'From this day’s photo') + ' · ' + record.steps.map(personal.describe).join(' / ')
       : 'A clear page will update your daily practice and workbook.');
     $('#analysis-result').textContent = record ?
       'Reading ' + record.values[0] + ' · Shapes ' + (record.values[1] ?? '—') + ' · Alignment ' + record.values[2] +
@@ -1004,6 +1032,10 @@
 
   function bindInteractions() {
     bindPhotos();
+    for (let day = 1; day <= totalDays; day++) $('#day-select').add(new Option('Day ' + day, String(day)));
+    $('#day-select').addEventListener('change', event => selectLesson(Number(event.target.value)));
+    $('#day-back').addEventListener('click', () => selectLesson(selectedDay - 1));
+    $('#day-forward').addEventListener('click', () => selectLesson(selectedDay + 1));
     setupSelectionForm();
     $('.map-board').addEventListener('click', handleDaySelection);
     document.addEventListener('change', event => {
@@ -1044,14 +1076,14 @@
   function start() {
     selectedDay = nextPracticeDay().id;
     if (transfer && (state.setupComplete || state.completedDays.length)) {
-      if (!state.reviews[selectedDay] || window.confirm('Replace the Day ' + selectedDay + ' analysis with your Home scorecard? Your photo will stay.')) {
+      if (!state.reviews[selectedDay] || window.confirm('Replace the Day ' + selectedDay + ' analysis with the new review? Your photo will stay.')) {
         state.reviews[selectedDay] = { ...transfer, fromCard: true, date: todayKey() };
         saveState();
       }
       transfer = null;
     } else if (transfer) {
       $('#setup-review').hidden = false;
-      $('#setup-review').textContent = 'Day 1 will use your Home scorecard. Add a new sample above to replace it.';
+      $('#setup-review').textContent = 'Day 1 will use your ' + (transfer.source === 'scan' ? 'scan' : 'Home scorecard') + ' · ' + personal.describe(transfer.steps[0]) + '.';
     }
     bindInteractions();
     renderProfile();

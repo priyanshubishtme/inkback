@@ -50,6 +50,7 @@ window.InkbackPersonal = (() => {
       const record = coach.validate(value);
       if (!record) continue;
       record.fromCard = value.fromCard === true;
+      if (value.source === 'scan') record.source = 'scan';
       record.date = /^\d{4}-\d\d-\d\d$/.test(value.date) ? value.date : '';
       record.match = Number.isInteger(value.match) && value.match >= 0 && value.match <= 100 ? value.match : null;
       safe[key] = record;
@@ -60,7 +61,9 @@ window.InkbackPersonal = (() => {
   function incoming() {
     if (!new URL(location.href).searchParams.has('review')) return null;
     try {
-      const value = coach.validate(JSON.parse(sessionStorage.getItem('inkback:review')));
+      const raw = JSON.parse(sessionStorage.getItem('inkback:review'));
+      const value = coach.validate(raw);
+      if (value && raw.source === 'scan') value.source = 'scan';
       sessionStorage.removeItem('inkback:review');
       history.replaceState(null, '', location.pathname + location.hash);
       return value;
@@ -98,7 +101,10 @@ window.InkbackPersonal = (() => {
     const age = day - source;
     const step = ranked[age % ranked.length];
     const exercise = coach.practice(step.drill, step.letter);
-    const stage = (Math.floor(age / ranked.length) + (step.chosen ? 0 : step.repeats)) % 3;
+    // Keep building the skill across samples, including when a writer uploads daily.
+    const previous = days.slice(1).filter(d => state.reviews[d].steps.some(s =>
+      s.drill === step.drill && s.letter === step.letter)).length;
+    const stage = (Math.floor(age / ranked.length) + (step.chosen ? 0 : previous)) % 3;
     const { letter, drill } = step;
     const word = words[letter];
     const lead = word ? letter + ' ' + letter + '   ' + word : '';
@@ -126,6 +132,7 @@ window.InkbackPersonal = (() => {
     $('personal-source').textContent = 'From Day ' + current.source + (current.repeats ? ' · Recurring focus' : '') +
       (day === 1 || day === 30 ? ' · After your baseline copy' : ' · Warm-up');
     $('personal-title').textContent = current.title;
+    $('personal-source').textContent += ' · ' + ['Trace', 'Apply', 'Recall'][current.stage];
     const counts = state.reviews[current.source].shapes?.[current.drill + ':' + current.letter];
     const evidence = counts && current.reason === 'shape';
     $('personal-why').textContent = evidence

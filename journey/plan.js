@@ -20,6 +20,7 @@ window.InkbackPlan = (() => {
   let setupLocked = false;
 
   function show(id, update = true) {
+    if (id === 'self-check') id = 'lesson';
     if (!Object.hasOwn(views, id)) id = 'lesson';
     if (id === 'welcome-setup' && setupLocked) {
       id = 'lesson';
@@ -44,6 +45,11 @@ window.InkbackPlan = (() => {
     window.addEventListener('popstate', () => show(current(), false));
     document.querySelector('main').addEventListener('click', event => {
       const anchor = event.target.closest('a[href^="#"]');
+      if (anchor?.hash === '#self-check') {
+        event.preventDefault();
+        document.getElementById('self-check').scrollIntoView({ block: 'start' });
+        return;
+      }
       if (!anchor || !Object.hasOwn(views, anchor.hash.slice(1))) return;
       event.preventDefault();
       show(anchor.hash.slice(1));

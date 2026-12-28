@@ -48,6 +48,7 @@
     $('#scan-to-workbook').disabled = !hasText;
 
     imageDownloadButton.disabled = !sourceImage || isScanning;
+    $('#analyse-scan').disabled = !sourceImage || isScanning;
     scanButton.disabled = !sourceImage || isScanning;
     resetButton.disabled = !sourceImage || isScanning;
     document.querySelectorAll('.scan-settings input, .scan-settings select, .icon-button, #replace-image').forEach(control => {
@@ -132,7 +133,83 @@
     return cleaned;
   }
 
+  const review = $('#scan-review');
+  const photo = $('#scan-photo');
+  let reviewUrl, summary, selected;
+  let latestText = '';
+
+  function offerTranscript(text) {
+    if (textArea.value.trim() && textArea.value !== latestText &&
+        !window.confirm('Replace your edited words with the new scan?')) return false;
+    latestText = text;
+    textArea.value = text;
+    return true;
+  }
+  function showDrill(item) {
+    selected = item;
+    $('#scan-observation').textContent = item.outline ? InkbackHighlights.describe(item) : item.issue;
+    $('#scan-model').textContent = item.sample;
+    $('#scan-how').textContent = item.how + ' ' + item.test;
+  }
+  const marks = InkbackHighlights.viewer(photo, $('#scan-marks'), $('#scan-zoom'), showDrill);
+
+  function clearReview() {
+    if (reviewUrl) URL.revokeObjectURL(reviewUrl);
+    reviewUrl = summary = selected = null;
+    review.hidden = true;
+    photo.removeAttribute('src');
+    marks.set([]);
+    $('#review-error').textContent = '';
+  }
+
+  async function analyseScan() {
+    if (!sourceImage || isScanning) return;
+    isScanning = true;
+    updateActionState();
+    clearReview();
+    setStatus('Preparing the handwriting reader…');
+    try {
+      const blob = await new Promise(resolve => previewCanvas.toBlob(resolve));
+      if (!blob) throw new Error('Try a smaller image.');
+      const lines = await InkbackPage.prepare(blob);
+      const { recognise } = await import('../recognition/reader.mjs');
+      await recognise(lines, n => setStatus('Reading line ' + n + ' of ' + lines.length + '…'));
+      const page = InkbackCoach.prepare(lines);
+      const result = InkbackCoach.assess(page, '');
+      summary = InkbackCoach.summary(page);
+      reviewUrl = URL.createObjectURL(blob);
+      photo.src = reviewUrl;
+      await photo.decode();
+      marks.set(InkbackHighlights.collect(page, result), result.spots.indexOf(result.issues[0]));
+      if (!result.issues[0].token) showDrill(result.issues[0]);
+      $('#scan-measures').textContent = 'Estimate ' + result.score + '/100 · Reading ' + page.reading +
+        ' · Shapes ' + (page.shape ?? 'unscored') + ' · Alignment ' + page.steady;
+      review.hidden = false;
+      setStatus(offerTranscript(page.text) ? 'Review the marks and check the words below.' : 'Review ready. Your edited text is unchanged.');
+      review.scrollIntoView({ block: 'start' });
+    } catch (error) {
+      clearReview();
+      setStatus(/^(Too few|I couldn|Use a larger|This photo|Choose a|The reader)/.test(error.message)
+        ? error.message : 'Could not read the handwriting. Try cropping closer or checking your connection.', 'error');
+    } finally {
+      isScanning = false;
+      updateActionState();
+    }
+  }
+  $('#analyse-scan').addEventListener('click', analyseScan);
+  $('#review-journey').addEventListener('click', () => {
+    if (!summary) return;
+    try {
+      const record = InkbackCoach.prioritise(summary, selected);
+      sessionStorage.setItem('inkback:review', JSON.stringify({ ...record, source: 'scan' }));
+      location.assign('../journey/?review=1');
+    } catch {
+      $('#review-error').textContent = 'Storage is unavailable. Open Journey and add your photo there.';
+    }
+  });
+
   function renderPreview() {
+    clearReview();
     if (!sourceImage) return;
     const cleaned = makeAdjustedCanvas();
     previewCanvas.width = cleaned.width;
@@ -143,7 +220,8 @@
   }
 
   function loadImage(file) {
-    if (!file) return;
+    if (!file || isScanning) return;
+    clearReview();
     if (!file.type.startsWith('image/')) {
       setStatus('That file does not look like an image. Try a JPG, PNG, or another photo.', 'error');
       return;
@@ -228,8 +306,9 @@
       const cleaned = makeAdjustedCanvas();
       const result = await worker.recognize(cleaned);
       const recognized = (result.data.text || '').trim();
-      textArea.value = recognized;
-      if (recognized) {
+      if (recognized && !offerTranscript(recognized)) {
+        setStatus('Your edited text is unchanged.');
+      } else if (recognized) {
         setStatus('Scan ready. Read through the text and fix anything the page reader missed.', 'success');
         textArea.focus({ preventScroll: true });
       } else {
