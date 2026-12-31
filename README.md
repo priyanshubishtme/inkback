@@ -2,6 +2,10 @@
 
 **A small place to come back to your own hand.** Inkback is a free, browser-based handwriting practice site. It offers guided practice and printable pages; the real writing happens on paper.
 
+**Where to start**
+
+Write a short practice line and review the scorecard. Use the backup option before clearing browser storage or moving to another device. Keep handwriting samples private.
+
 - No account or backend
 - Plain HTML, CSS, and JavaScript
 - Progress and saved records stay in the browser unless you export a backup
