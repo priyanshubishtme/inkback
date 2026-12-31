@@ -182,3 +182,7 @@ return trip. With reduced motion enabled, the pen stays on the notebook.
 
 The ink test checks the painted pixels as well as the SVG geometry.
 Run it after changes to Home section heights, margins or the pen artwork.
+
+## License
+
+The [MIT license](LICENSE) covers original source code by Priyanshu Bisht. It excludes artwork, fonts, media, datasets, model files and third-party code. Those materials retain their respective terms. See [recognition notices](recognition/ThirdPartyNotices.txt) and the [font licenses](fonts/).
